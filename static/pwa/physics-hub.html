@@ -1,1 +1,283 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#245e65"><title>مسار الفيزياء — الزخم الخطي والدفع</title><link rel="icon" href="icon-192.png"><link rel="stylesheet" href="dashboard-v13.css"></head><body class="hub-ui"><header class="student-header"><div class="ui-container student-header-inner"><div class="student-brand"><span class="brand-shield">⚛️</span><span><b>الفيزياء · الصف الثاني عشر</b><small>مسار مرن مع تأسيس اختياري</small></span></div><div class="header-actions"><a id="back" class="ui-control" href="index.html">لوحة الطالب</a></div></div></header><main class="ui-container hub-main"><section class="hub-hero"><div><span class="hero-label">⚛️ الوحدة الأولى</span><h1>الزخم الخطي والدفع</h1><p>المسار الرئيسي يبدأ بمراجعة الوحدة ثم تمارين الكتاب والتدريب، ويمكن فتح التأسيس اختياريًا عند الحاجة.</p></div><div class="hub-stats"><div class="hub-stat"><b>32</b><small>محتوى في المسار الرئيسي</small></div><div class="hub-stat"><b>3 + 1</b><small>مراحل + تأسيس اختياري</small></div><div class="hub-stat"><b>أوفلاين</b><small>بعد تحميل الوحدة</small></div></div></section><div class="section-title ui-section"><div><h2>خريطة الوحدة</h2><p>كل جزء متاح للدخول مباشرة؛ اختر ما تحتاجه دون ترتيب إلزامي</p></div><span class="title-side">لا قفز إلى النتيجة</span></div><section class="hub-stage-grid"><article class="hub-course-card is-optional" id="hubCard0"><span class="hub-chip">دعم اختياري</span><span class="module-icon">🧱</span><h2>مدخل تأسيسي</h2><p>استرجع الأساس المطلوب من الصفين 10 و11</p><div class="stage-progress"><i id="bar0" style="width:0%"></i></div><div class="stage-meta"><span>8 محاور</span><b id="pct0">0%</b></div><a class="stage-cta" href="physics-foundation.html">فتح عند الحاجة ←</a></article><article class="hub-course-card" id="hubCard1"><span class="hub-chip">المرحلة 1</span><span class="module-icon">🧭</span><h2>مراجعة الوحدة</h2><p>افهم المفاهيم والعلاقات بهدوء</p><div class="stage-progress"><i id="bar1" style="width:0%"></i></div><div class="stage-meta"><span>7 دروس</span><b id="pct1">0%</b></div><a class="stage-cta" href="physics-review.html">فتح المرحلة ←</a></article><article class="hub-course-card" id="hubCard2"><span class="hub-chip">المرحلة 2</span><span class="module-icon">📘</span><h2>تمارين الكتاب</h2><p>طبّق بخطوات كاملة دون اختصار</p><div class="stage-progress"><i id="bar2" style="width:0%"></i></div><div class="stage-meta"><span>10 أسئلة</span><b id="pct2">0%</b></div><a class="stage-cta" href="physics-textbook.html">فتح المرحلة ←</a></article><article class="hub-course-card" id="hubCard3"><span class="hub-chip">المرحلة 3</span><span class="module-icon">🎯</span><h2>تدريب إضافي</h2><p>ثبّت الفهم بأسئلة جديدة</p><div class="stage-progress"><i id="bar3" style="width:0%"></i></div><div class="stage-meta"><span>15 تمرينًا</span><b id="pct3">0%</b></div><a class="stage-cta" href="unit.html">فتح المرحلة ←</a></article></section></main><script>(()=>{let progress={};try{progress=JSON.parse(localStorage.getItem('samed-offline-progress-v1')||'{}')}catch(e){}const keys=['physics12-foundation-momentum','physics12-review-momentum','physics12-textbook-momentum','physics12-momentum'];const values=keys.map(key=>Math.max(0,Math.min(100,Number((progress[key]||{}).percent||0))));let activeOffset=values.slice(1).findIndex(value=>value<100),active=activeOffset<0?3:activeOffset+1;values.forEach((value,index)=>{document.getElementById('pct'+index).textContent=Math.round(value)+'%';document.getElementById('bar'+index).style.width=value+'%';const card=document.getElementById('hubCard'+index);if(value>=100)card.classList.add('is-done');if(index===active)card.classList.add('is-current')});if(location.protocol==='file:')document.getElementById('back').style.display='none'})();</script></body></html>
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#245e65">
+  <title>مسار الفيزياء — الزخم الخطي والدفع</title>
+  <link rel="icon" href="icon-192.png">
+  <link rel="stylesheet" href="dashboard-v13.css">
+  <style>
+    .student-sync-box {
+      background: #ffffff;
+      border: 1px solid #d9e4e6;
+      border-radius: 14px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+    }
+    .student-sync-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      width: 100%;
+    }
+    .student-sync-form input {
+      padding: 8px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-family: inherit;
+      font-size: 14px;
+      flex: 1;
+      min-width: 140px;
+    }
+    .student-sync-btn {
+      background: #245e65;
+      color: #fff;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-family: inherit;
+      font-weight: bold;
+    }
+    .student-sync-btn:hover { background: #1b484e; }
+    .sync-status { font-size: 13px; color: #245e65; font-weight: 600; }
+  </style>
+</head>
+<body class="hub-ui">
+  <header class="student-header">
+    <div class="ui-container student-header-inner">
+      <div class="student-brand">
+        <span class="brand-shield">⚛️</span>
+        <span><b>الفيزياء · الصف الثاني عشر</b><small>مسار مرن مع تأسيس اختياري</small></span>
+      </div>
+      <div class="header-actions">
+        <a id="back" class="ui-control" href="index.html">لوحة الطالب</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="ui-container hub-main">
+    <!-- صندوق بيانات الطالب والمزامنة مع Supabase -->
+    <section class="student-sync-box" id="studentSyncBox">
+      <form class="student-sync-form" id="studentForm">
+        <input type="text" id="inpPrenom" placeholder="الاسم (Prénom)" required>
+        <input type="text" id="inpNom" placeholder="اللقب (Nom)" required>
+        <input type="tel" id="inpWhatsapp" placeholder="رقم الواتساب (مثال: 0550...)" required dir="ltr">
+        <button type="submit" class="student-sync-btn">حفظ ومزامنة التقدم</button>
+      </form>
+      <div id="studentWelcome" style="display:none; width:100%; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+        <span>👋 مرحبًا <b id="lblStudentName"></b> (<span id="lblWhatsapp" dir="ltr"></span>)</span>
+        <div>
+          <span class="sync-status" id="syncStatus">جاري المزامنة...</span>
+          <button type="button" id="btnEditStudent" style="margin-right:10px; background:none; border:1px solid #ccc; border-radius:6px; padding:4px 8px; cursor:pointer; font-size:12px;">تعديل</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="hub-hero">
+      <div>
+        <span class="hero-label">⚛️ الوحدة الأولى</span>
+        <h1>الزخم الخطي والدفع</h1>
+        <p>المسار الرئيسي يبدأ بمراجعة الوحدة ثم تمارين الكتاب والتدريب، ويمكن فتح التأسيس اختياريًا عند الحاجة.</p>
+      </div>
+      <div class="hub-stats">
+        <div class="hub-stat"><b>32</b><small>محتوى في المسار الرئيسي</small></div>
+        <div class="hub-stat"><b>3 + 1</b><small>مراحل + تأسيس اختياري</small></div>
+        <div class="hub-stat"><b>أوفلاين</b><small>بعد تحميل الوحدة</small></div>
+      </div>
+    </section>
+
+    <div class="section-title ui-section">
+      <div>
+        <h2>خريطة الوحدة</h2>
+        <p>كل جزء متاح للدخول مباشرة؛ اختر ما تحتاجه دون ترتيب إلزامي</p>
+      </div>
+      <span class="title-side">لا قفز إلى النتيجة</span>
+    </div>
+
+    <section class="hub-stage-grid">
+      <article class="hub-course-card is-optional" id="hubCard0">
+        <span class="hub-chip">دعم اختياري</span>
+        <span class="module-icon">🧱</span>
+        <h2>مدخل تأسيسي</h2>
+        <p>استرجع الأساس المطلوب من الصفين 10 و11</p>
+        <div class="stage-progress"><i id="bar0" style="width:0%"></i></div>
+        <div class="stage-meta"><span>8 محاور</span><b id="pct0">0%</b></div>
+        <a class="stage-cta" href="physics-foundation.html">فتح عند الحاجة ←</a>
+      </article>
+
+      <article class="hub-course-card" id="hubCard1">
+        <span class="hub-chip">المرحلة 1</span>
+        <span class="module-icon">🧭</span>
+        <h2>مراجعة الوحدة</h2>
+        <p>افهم المفاهيم والعلاقات بهدوء</p>
+        <div class="stage-progress"><i id="bar1" style="width:0%"></i></div>
+        <div class="stage-meta"><span>7 دروس</span><b id="pct1">0%</b></div>
+        <a class="stage-cta" href="physics-review.html">فتح المرحلة ←</a>
+      </article>
+
+      <article class="hub-course-card" id="hubCard2">
+        <span class="hub-chip">المرحلة 2</span>
+        <span class="module-icon">📘</span>
+        <h2>تمارين الكتاب</h2>
+        <p>طبّق بخطوات كاملة دون اختصار</p>
+        <div class="stage-progress"><i id="bar2" style="width:0%"></i></div>
+        <div class="stage-meta"><span>10 أسئلة</span><b id="pct2">0%</b></div>
+        <a class="stage-cta" href="physics-textbook.html">فتح المرحلة ←</a>
+      </article>
+
+      <article class="hub-course-card" id="hubCard3">
+        <span class="hub-chip">المرحلة 3</span>
+        <span class="module-icon">🎯</span>
+        <h2>تدريب إضافي</h2>
+        <p>ثبّت الفهم بأسئلة جديدة</p>
+        <div class="stage-progress"><i id="bar3" style="width:0%"></i></div>
+        <div class="stage-meta"><span>15 تمرينًا</span><b id="pct3">0%</b></div>
+        <a class="stage-cta" href="unit.html">فتح المرحلة ←</a>
+      </article>
+    </section>
+  </main>
+
+  <!-- 1. سكربت عرض التقدم المحلي الأصلي -->
+  <script>
+    (() => {
+      let progress = {};
+      try {
+        progress = JSON.parse(localStorage.getItem('samed-offline-progress-v1') || '{}');
+      } catch (e) {}
+
+      const keys = [
+        'physics12-foundation-momentum',
+        'physics12-review-momentum',
+        'physics12-textbook-momentum',
+        'physics12-momentum'
+      ];
+      const values = keys.map(key => Math.max(0, Math.min(100, Number((progress[key] || {}).percent || 0))));
+      let activeOffset = values.slice(1).findIndex(value => value < 100),
+          active = activeOffset < 0 ? 3 : activeOffset + 1;
+
+      values.forEach((value, index) => {
+        document.getElementById('pct' + index).textContent = Math.round(value) + '%';
+        document.getElementById('bar' + index).style.width = value + '%';
+        const card = document.getElementById('hubCard' + index);
+        if (value >= 100) card.classList.add('is-done');
+        if (index === active) card.classList.add('is-current');
+      });
+
+      if (location.protocol === 'file:') document.getElementById('back').style.display = 'none';
+    })();
+  </script>
+
+  <!-- 2. سكربت الاتصال والمزامنة مع Supabase -->
+  <script type="module">
+    import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js/+esm';
+
+    const SUPABASE_URL = 'https://rgajunvfehuqtzyecxob.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_AQv59oWqrpePNQl4yZDLeQ_xhNFQNP6'; // <-- ضع هنا مفتاح anon / publishable من لوحة Supabase
+
+    const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const PROFILE_KEY = 'samed-student-profile-v1';
+    const PROGRESS_KEY = 'samed-offline-progress-v1';
+
+    const form = document.getElementById('studentForm');
+    const welcomeBox = document.getElementById('studentWelcome');
+    const syncStatus = document.getElementById('syncStatus');
+
+    function getLocalProgress() {
+      try {
+        return JSON.parse(localStorage.getItem(PROGRESS_KEY) || '{}');
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function calculateGlobalPercent(prog) {
+      const mainKeys = [
+        'physics12-review-momentum',
+        'physics12-textbook-momentum',
+        'physics12-momentum'
+      ];
+      const sum = mainKeys.reduce((acc, k) => acc + Math.max(0, Math.min(100, Number((prog[k] || {}).percent || 0))), 0);
+      return Math.round((sum / mainKeys.length) * 100) / 100;
+    }
+
+    async function syncWithSupabase(profile) {
+      if (!profile || !profile.whatsapp) return;
+
+      // عرض واجهة الترحيب
+      form.style.display = 'none';
+      welcomeBox.style.display = 'flex';
+      document.getElementById('lblStudentName').textContent = `${profile.prenom} ${profile.nom}`;
+      document.getElementById('lblWhatsapp').textContent = profile.whatsapp;
+
+      if (!navigator.onLine) {
+        syncStatus.textContent = '📴 وضع أوفلاين (سيتم الرفع عند توفر الإنترنت)';
+        return;
+      }
+
+      syncStatus.textContent = '⏳ جاري حفظ التقدم...';
+      const progression = getLocalProgress();
+      const noteGlobale = calculateGlobalPercent(progression);
+
+      const { error } = await supabase
+        .from('etudiants')
+        .upsert({
+          nom: profile.nom.trim(),
+          prenom: profile.prenom.trim(),
+          whatsapp: profile.whatsapp.trim(),
+          progression: progression,
+          note_globale: noteGlobale,
+          updated_at: new Date().toISOString()
+        }, { onConflict: 'whatsapp' });
+
+      if (error) {
+        console.error('Supabase sync error:', error);
+        syncStatus.textContent = '⚠️ تعذرت المزامنة حاليًا';
+      } else {
+        syncStatus.textContent = `✅ محفوظ (${noteGlobale}%)`;
+      }
+    }
+
+    // عند إرسال النموذج
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const profile = {
+        prenom: document.getElementById('inpPrenom').value,
+        nom: document.getElementById('inpNom').value,
+        whatsapp: document.getElementById('inpWhatsapp').value
+      };
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+      await syncWithSupabase(profile);
+    });
+
+    // زر تعديل البيانات
+    document.getElementById('btnEditStudent').addEventListener('click', () => {
+      const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+      document.getElementById('inpPrenom').value = saved.prenom || '';
+      document.getElementById('inpNom').value = saved.nom || '';
+      document.getElementById('inpWhatsapp').value = saved.whatsapp || '';
+      welcomeBox.style.display = 'none';
+      form.style.display = 'flex';
+    });
+
+    // المزامنة التلقائية عند فتح الصفحة أو عودة الإنترنت
+    const savedProfile = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+    if (savedProfile) {
+      syncWithSupabase(savedProfile);
+    }
+    window.addEventListener('online', () => {
+      const p = JSON.parse(localStorage.getItem(PROFILE_KEY) || 'null');
+      if (p) syncWithSupabase(p);
+    });
+  </script>
+</body>
+</html>
