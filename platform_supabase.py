@@ -83,12 +83,15 @@ def save_account(old: dict, raw: dict) -> dict:
     password = str(raw.get("password", ""))
     phone = _normalize_phone(raw.get("phone") or old.get("phone"))
     if not valid_email(email):
-        raise ValueError("أدخل بريدًا إلكترونيًا صحيحًا؛ ستستخدمه لدخول التطبيق.")
+        raise ValueError("Adkhil baridan iliktruniyan sahihan; satastakhdimuhu li-dukhoul al-tatbiq.")
+
     raw_grades = raw.get("grades") or [raw.get("grade", 7)]
     grades = [int(g) for g in raw_grades if str(g).isdigit() and int(g) in range(6, 13)]
     if not grades:
         grades = [7]
+
     subjects = raw.get("subjects") or ["phys", "chem"]
+
     row = {
         "full_name": str(raw.get("name") or old.get("name") or "").strip(),
         "phone": phone or None,
@@ -96,15 +99,18 @@ def save_account(old: dict, raw: dict) -> dict:
         "grades": grades,
         "subjects": subjects,
         "email": email,
+        "created_at": datetime.now(timezone.utc).isoformat(),
     }
+
     session = st.session_state.get("_supabase_session") or {}
     if old.get("mode") == "supabase" and session.get("user", {}).get("id") == old.get("id"):
         if email != old.get("email"):
-            raise ValueError("لا تغيّر البريد من تعديل الملف؛ أبقه كما هو حاليًا.")
+            raise ValueError("La tughayyir al-barid min ta3dil al-milaf; abqihi kama huwa haliyan.")
+        update_row = {k: v for k, v in row.items() if k != "created_at"}
         status, result = _call(
             "PATCH",
             "/rest/v1/student_profiles",
-            row,
+            update_row,
             admin=True,
             query="?id=eq." + quote(str(old["id"])),
         )
@@ -118,7 +124,7 @@ def save_account(old: dict, raw: dict) -> dict:
                 admin=True,
             )
             if status not in range(200, 300):
-                raise ValueError("تم تحديث البيانات لكن تعذر تغيير كلمة المرور.")
+                raise ValueError("Tam tahdith al-bayanat lakin ta3adhdhara taghyir kalimat al-murur.")
         return {
             **old,
             "name": row["full_name"],
@@ -127,15 +133,15 @@ def save_account(old: dict, raw: dict) -> dict:
             "grades": grades,
             "subjects": subjects,
         }
-    if len(password) < 8:
-        raise ValueError("استخدم كلمة مرور من 8 أحرف على الأقل.")
-    ok, _result = register_student(email, password, row)
-    if not ok:
-        raise ValueError(
-            "تعذر التسجيل. قد يكون البريد مستخدمًا؛ جرّب تسجيل الدخول. وإلا راجع إعدادات Supabase."
-        )
-    return authenticate(email, password)
 
+    if len(password) < 8:
+        raise ValueError("Istakhdim kalimat murur min 8 ahruf 3ala al-aqall.")
+
+    ok, err_or_uid = register_student(email, password, row)
+    if not ok:
+        raise ValueError(f"Ta3adhdhara al-tasjil: {err_or_uid}")
+
+    return authenticate(email, password)
 
 def save_web_progress(profile: dict, percent: int, completed: int, total: int, stages: object) -> None:
     if profile.get("mode") != "supabase":
