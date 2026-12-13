@@ -1,5 +1,8 @@
-/* FINAL_UI_V13 — dashboard logic, fully local and offline-safe */
+/* FINAL_UI_V13 — dashboard logic, local offline-safe + Supabase sync */
 const PROFILE_KEY='samed-profile-v1',PROGRESS_KEY='samed-offline-progress-v1',INSTALLED_KEY='samed-installed-units-v1';
+const SUPABASE_URL='https://rgajunvfehuqtzyecxob.supabase.co';
+const SUPABASE_ANON_KEY='sb_publishable_AQv59oWqrpePNQl4yZDLeQ_xhNFQNP6';
+
 const gradeNames={6:'السادس',7:'السابع',8:'الثامن',9:'التاسع',10:'العاشر',11:'الحادي عشر',12:'الثاني عشر'};
 const plans={
  physics:{6:['القياس والوحدات','الحركة والسرعة','القوى من حولنا','الشغل والطاقة','الضوء والرؤية','الصوت'],7:['المادة وحالاتها','الحرارة ودرجة الحرارة','الآلات البسيطة','الكهرباء الساكنة','المغناطيسية'],8:['الحركة المنتظمة','القوة والاحتكاك','الضغط والكثافة','الطاقة وتحولاتها','الدارات الكهربائية'],9:['الحركة بتسارع ثابت','قوانين نيوتن','الشغل والقدرة','الموجات','التيار الكهربائي'],10:['المتجهات','الحركة في بعدين','قوانين نيوتن وتطبيقاتها','الشغل والطاقة والقدرة','مقدمة في الزخم'],11:['الحركة الرأسية والمقذوفات','الحركة الدائرية','الجاذبية الكونية','الموائع','الاهتزاز والموجات'],12:['الزخم الخطي والدفع','الكهرباء الساكنة','التيار والدارات','المجال المغناطيسي','الحث الكهرومغناطيسي','مقدمة الفيزياء الحديثة']},
@@ -28,14 +31,135 @@ const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 function read(k,d){try{const value=JSON.parse(localStorage.getItem(k));return value??d}catch(e){return d}}
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
-function toast(message){const box=$('#toast');box.textContent=message;box.classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>box.classList.remove('show'),2400)}
-function normalizeProfile(p){if(!p)return null;const map={phys:'physics',physics:'physics',chem:'chemistry',chemistry:'chemistry'};p.subjects=[...new Set((p.subjects||[]).map(x=>map[x]).filter(Boolean))];if(!p.subjects.length)p.subjects=['physics'];p.whatsapp=String(p.whatsapp||'').trim();return p}
+function toast(message){const box=$('#toast');box.textContent=message;box.classList.add('show');clearTimeout(window.__toast);window.__toast=setTimeout(()=>box.classList.remove('show'),2800)}
+function normalizeProfile(p){if(!p)return null;const map={phys:'physics',physics:'physics',chem:'chemistry',chemistry:'chemistry'};p.subjects=[...new Set((p.subjects||[]).map(x=>map[x]).filter(Boolean))];if(!p.subjects.length)p.subjects=['physics'];p.whatsapp=String(p.whatsapp||'').trim();p.email=String(p.email||'').trim().toLowerCase();return p}
 function network(){const online=navigator.onLine;$('#net').textContent=online?'متصل':'دون إنترنت';$('#net').classList.toggle('offline',!online)}
 addEventListener('online',network);addEventListener('offline',network);network();
 
+function mapSubjectsToDb(subjects){
+  const map={physics:'phys',chemistry:'chem'};
+  const out=[...new Set((subjects||[]).map(s=>map[s]||s).filter(Boolean))];
+  return out.length?out:['phys','chem'];
+}
+
+async function supabaseAuthRequest(path,payload,bearerToken=null){
+  const headers={
+    'Content-Type':'application/json',
+    'apikey':SUPABASE_ANON_KEY,
+    'Authorization':'Bearer '+(bearerToken||SUPABASE_ANON_KEY)
+  };
+  const res=await fetch(`${SUPABASE_URL}${path}`,{
+    method:'POST',
+    headers,
+    body:JSON.stringify(payload)
+  });
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok){
+    const msg=data.msg||data.error_description||data.message||`HTTP ${res.status}`;
+    throw new Error(msg);
+  }
+  return data;
+}
+
+async function syncStudentToSupabase({email,password,name,grade,whatsapp,subjects}){
+  if(!SUPABASE_ANON_KEY||SUPABASE_ANON_KEY.startsWith('ضع_هنا_')){
+    throw new Error('لم يتم ضبط المفتاح العام لـ Supabase في app.js');
+  }
+  const cleanEmail=String(email||'').trim().toLowerCase();
+  if(!cleanEmail)throw new Error('البريد الإلكتروني مطلوب لإنشاء الحساب');
+
+  let authData;
+  try{
+    authData=await supabaseAuthRequest('/auth/v1/signup',{
+      email:cleanEmail,
+      password
+    });
+  }catch(signupErr){
+    authData=await supabaseAuthRequest('/auth/v1/token?grant_type=password',{
+      email:cleanEmail,
+      password
+    });
+  }
+
+  const userId=authData?.user?.id||authData?.id;
+  const accessToken=authData?.access_token||authData?.session?.access_token;
+  if(!userId||!accessToken){
+    throw new Error('تم إنشاء الحساب ولكن يلزم تأكيد البريد الإلكتروني أولًا');
+  }
+
+  const gradeNum=Number(grade)||12;
+  const profileRow={
+    id:userId,
+    full_name:name,
+    email:cleanEmail,
+    phone:whatsapp||null,
+    grade:gradeNum,
+    grades:[gradeNum],
+    subjects:mapSubjectsToDb(subjects)
+  };
+
+  const dbRes=await fetch(`${SUPABASE_URL}/rest/v1/student_profiles?on_conflict=id`,{
+    method:'POST',
+    headers:{
+      'Content-Type':'application/json',
+      'apikey':SUPABASE_ANON_KEY,
+      'Authorization':`Bearer ${accessToken}`,
+      'Prefer':'resolution=merge-duplicates,return=representation'
+    },
+    body:JSON.stringify(profileRow)
+  });
+
+  if(!dbRes.ok){
+    const errBody=await dbRes.json().catch(()=>({}));
+    throw new Error(errBody.message||errBody.details||`فشل حفظ الملف الشخصي (${dbRes.status})`);
+  }
+
+  return {userId,email:cleanEmail};
+}
+
 async function passwordDigest(value){try{if(crypto&&crypto.subtle){const bytes=new TextEncoder().encode(value);const digest=await crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest)).map(x=>x.toString(16).padStart(2,'0')).join('')}}catch(e){}let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619)}return 'local-'+(h>>>0).toString(16)}
-async function profileFromForm(secretHash){const subjects=[];if($('#physics').checked)subjects.push('physics');if($('#chemistry').checked)subjects.push('chemistry');const whatsappEl=$('#whatsapp');const whatsapp=whatsappEl?whatsappEl.value.trim():((profile&&profile.whatsapp)||'');return{id:(profile&&profile.id)||('local-'+Date.now()),name:$('#name').value.trim(),grade:+$('#grade').value,whatsapp,subjects,passwordHash:secretHash||(profile&&profile.passwordHash)||'',createdAt:(profile&&profile.createdAt)||new Date().toISOString(),mode:'local'}}
-$('#profileForm').addEventListener('submit',async event=>{event.preventDefault();const password=$('#password').value,confirm=$('#confirmPassword').value,hasHash=!!(profile&&profile.passwordHash);if($('#name').value.trim().length<2)return toast('اكتب اسمًا من حرفين على الأقل');if(!$('#physics').checked&&!$('#chemistry').checked)return toast('اختر مادة واحدة على الأقل');if(!hasHash||password||confirm){if(password.length<6)return toast('اكتب كلمة مرور من 6 أحرف على الأقل');if(password!==confirm)return toast('كلمة المرور وتأكيدها غير متطابقين')}const secretHash=password?await passwordDigest(password):(profile&&profile.passwordHash)||'';const p=await profileFromForm(secretHash);profile=p;save(PROFILE_KEY,p);$('#password').value='';$('#confirmPassword').value='';showDashboard()});
+async function profileFromForm(secretHash){const subjects=[];if($('#physics').checked)subjects.push('physics');if($('#chemistry').checked)subjects.push('chemistry');const whatsappEl=$('#whatsapp');const whatsapp=whatsappEl?whatsappEl.value.trim():((profile&&profile.whatsapp)||'');const emailEl=$('#email');const email=emailEl?emailEl.value.trim().toLowerCase():((profile&&profile.email)||'');return{id:(profile&&profile.id)||('local-'+Date.now()),name:$('#name').value.trim(),email,grade:+$('#grade').value,whatsapp,subjects,passwordHash:secretHash||(profile&&profile.passwordHash)||'',createdAt:(profile&&profile.createdAt)||new Date().toISOString(),mode:(profile&&profile.mode)||'local'}}
+
+$('#profileForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const emailEl=$('#email');
+  const email=emailEl?emailEl.value.trim().toLowerCase():((profile&&profile.email)||'');
+  const password=$('#password').value,confirm=$('#confirmPassword').value,hasHash=!!(profile&&profile.passwordHash);
+  if($('#name').value.trim().length<2)return toast('اكتب اسمًا من حرفين على الأقل');
+  if(!email)return toast('اكتب بريدًا إلكترونيًا صحيحًا');
+  if(!$('#physics').checked&&!$('#chemistry').checked)return toast('اختر مادة واحدة على الأقل');
+  if(!hasHash||password||confirm){
+    if(password.length<6)return toast('اكتب كلمة مرور من 6 أحرف على الأقل');
+    if(password!==confirm)return toast('كلمة المرور وتأكيدها غير متطابقين');
+  }
+  const secretHash=password?await passwordDigest(password):((profile&&profile.passwordHash)||'');
+  const p=await profileFromForm(secretHash);
+
+  if(navigator.onLine&&password){
+    try{
+      const synced=await syncStudentToSupabase({
+        email,
+        password,
+        name:p.name,
+        grade:p.grade,
+        whatsapp:p.whatsapp,
+        subjects:p.subjects
+      });
+      p.id=synced.userId;
+      p.email=synced.email;
+      p.mode='supabase';
+      toast('تم حفظ الحساب ومزامنته مع Supabase');
+    }catch(err){
+      toast('تنبيه: '+err.message);
+    }
+  }
+
+  profile=p;
+  save(PROFILE_KEY,p);
+  $('#password').value='';
+  $('#confirmPassword').value='';
+  showDashboard();
+});
 
 function progressPercent(key){const all=read(PROGRESS_KEY,{}),entry=all[key]||{};const value=Number(entry.percent||0);return Math.max(0,Math.min(100,Number.isFinite(value)?value:0))}
 function subjectStats(subject){const data=stageCatalog[subject];if(!data)return{done:0,total:0,pct:0};let done=0,total=0;for(const stage of data.stages){if(stage.optional)continue;const pct=progressPercent(stage.key);done+=stage.total*pct/100;total+=stage.total}return{done:Math.round(done),total,pct:total?Math.round(done*100/total):0}}
@@ -55,7 +179,7 @@ $$('.module-filter').forEach(button=>button.onclick=()=>{moduleFilter=button.dat
 async function installUnit(id,button){if(!('caches'in window))return toast('التخزين غير مدعوم في هذا المتصفح');const original=button.textContent;button.disabled=true;button.textContent='جارٍ التحميل…';try{const cache=await caches.open('samed-units-v18');const files=unitFiles[id]||[];for(const file of files)await cache.add(file);const installed=read(INSTALLED_KEY,{});installed[id]={version:unitVersions[id]||'2.0.0',at:new Date().toISOString()};save(INSTALLED_KEY,installed);toast('اكتمل تحميل الوحدة للعمل دون اتصال');renderModules();button.textContent='تم التحميل ✓'}catch(error){toast('تعذر التحميل. تحقق من الاتصال وحاول مجددًا');button.disabled=false;button.textContent=original}}
 
 function showDashboard(){if(!profile)return;$('#auth').classList.add('hidden');$('#dashboard').classList.remove('hidden');$$('.dashboard-only').forEach(x=>x.classList.remove('hidden'));$('#welcome').textContent='مرحبًا '+profile.name+' 👋';$('#gradeMetric').textContent='Grade '+profile.grade+' · الصف '+gradeNames[profile.grade];const live=selectedLiveSubjects();if(!live.includes(currentSubject))currentSubject=live[0]||profile.subjects[0]||'physics';paintMetrics();renderPathFilters();renderTimeline();renderModules()}
-function showProfileEditor(){profile=normalizeProfile(read(PROFILE_KEY,null));if(!profile)return;$('#name').value=profile.name||'';$('#grade').value=profile.grade||12;if($('#whatsapp'))$('#whatsapp').value=profile.whatsapp||'';$('#physics').checked=profile.subjects.includes('physics');$('#chemistry').checked=profile.subjects.includes('chemistry');$('#password').value='';$('#confirmPassword').value='';$('#dashboard').classList.add('hidden');$('#auth').classList.remove('hidden');$$('.dashboard-only').forEach(x=>x.classList.add('hidden'));scrollTo({top:0,behavior:'smooth'})}
+function showProfileEditor(){profile=normalizeProfile(read(PROFILE_KEY,null));if(!profile)return;$('#name').value=profile.name||'';if($('#email'))$('#email').value=profile.email||'';$('#grade').value=profile.grade||12;if($('#whatsapp'))$('#whatsapp').value=profile.whatsapp||'';$('#physics').checked=profile.subjects.includes('physics');$('#chemistry').checked=profile.subjects.includes('chemistry');$('#password').value='';$('#confirmPassword').value='';$('#dashboard').classList.add('hidden');$('#auth').classList.remove('hidden');$$('.dashboard-only').forEach(x=>x.classList.add('hidden'));scrollTo({top:0,behavior:'smooth'})}
 $('#editProfile').onclick=showProfileEditor;const footerEdit=$('#footerEdit');if(footerEdit)footerEdit.onclick=event=>{event.preventDefault();showProfileEditor()};
 $('#downloadUnit').onclick=event=>{const catalog=stageCatalog[currentSubject]||stageCatalog[selectedLiveSubjects()[0]];if(!catalog)return toast('ستظهر الوحدة القابلة للتحميل عند توفرها');installUnit(catalog.unitId,event.currentTarget)};
 addEventListener('beforeinstallprompt',event=>{event.preventDefault();deferredPrompt=event;$('#install').classList.remove('hidden')});
