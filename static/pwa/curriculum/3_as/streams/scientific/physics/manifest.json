@@ -1,0 +1,37 @@
+{
+  "level": "3_as",
+  "scope": "stream",
+  "stream": "scientific",
+  "id": "physics",
+  "title_ar": "الفيزياء",
+  "title_fr": "Physique",
+  "icon": "⚛️",
+  "chapters": [
+    {
+      "id": "3as-sci-phys-ch01-momentum",
+      "order": 1,
+      "title_ar": "الزخم الخطي والدفع",
+      "title_fr": "Quantité de mouvement et impulsion",
+      "hub_page": "physics-hub.html",
+      "version": "3.0.0-streams",
+      "offline_files": [
+        "./physics-hub.html",
+        "./physics-foundation.html",
+        "./physics-review.html",
+        "./physics-textbook.html",
+        "./unit.html",
+        "./review.js",
+        "./foundation.js",
+        "./review.css",
+        "./unit.js",
+        "./unit-physics-foundation-data.js",
+        "./unit-physics-review-data.js",
+        "./unit-physics-textbook-data.js",
+        "./unit-momentum-data.js",
+        "./styles.css",
+        "./dashboard-v13.css",
+        "./icon-192.png"
+      ]
+    }
+  ]
+}
