@@ -22,6 +22,9 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Build curriculum catalog
+        run: python3 tools/build_catalog.py
+
       - name: Prepare static PWA bundle
         run: |
           mkdir -p _site
