@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المنهاج — الطالب الصامد</title>
+<link rel="icon" href="icon-192.png">
+<style>
+body{font-family:system-ui,sans-serif;margin:0;background:#f4f7f7;color:#17383c}
+main{max-width:720px;margin:auto;padding:16px}
+select{font:inherit;padding:10px;border-radius:10px;margin-inline-end:8px}
+article{background:#fff;border-radius:14px;padding:14px;margin-top:12px}
+a{color:#245e65;font-weight:700}
+</style>
+</head>
+<body>
+<main>
+<p><a href="index.html">← لوحة الطالب</a></p>
+<h1>المنهاج حسب الصف والفرع</h1>
+<select id="level" aria-label="الصف"></select><select id="stream" aria-label="الفرع"></select>
+<div id="list">جارٍ التحميل…</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function el(tag,text,parent){const e=document.createElement(tag);e.textContent=text;parent.append(e);return e}
+fetch('curriculum/catalog.json').then(r=>r.json()).then(({levels})=>{
+  const L=$('level'),S=$('stream');
+  levels.forEach(l=>L.add(new Option(l.label,l.id)));
+  let grade='';try{grade=String(JSON.parse(localStorage.getItem('samed-profile-v1')).grade)}catch(e){}
+  L.value={10:'1_as',11:'2_as',12:'3_as'}[grade]||'3_as';
+  const level=()=>levels.find(l=>l.id===L.value);
+  function show(){
+    const stream=level().streams.find(s=>s.id===S.value),list=$('list');list.textContent='';
+    [...level().common,...(stream?stream.modules:[])].forEach(m=>{
+      const card=el('article','',list);el('h2',(m.icon||'')+' '+m.title_ar,card);
+      if(!m.chapters.length)el('p','قريبًا',card);
+      m.chapters.forEach(c=>{const a=el('a',c.title_ar,el('p','',card));a.href=c.hub_page});
+    });
+  }
+  function fill(){S.textContent='';level().streams.forEach(s=>S.add(new Option(s.title_ar,s.id)));S.hidden=!level().streams.length;show()}
+  L.onchange=fill;S.onchange=show;fill();
+}).catch(()=>{$('list').textContent='تعذّر تحميل المنهاج.'});
+</script>
+</body>
+</html>
