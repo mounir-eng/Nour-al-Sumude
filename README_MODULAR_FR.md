@@ -34,3 +34,9 @@ Après avoir ajouté un chapitre (avec `id`, `order`, `title_ar`, `hub_page`), l
 GitHub Actions le fait aussi à chaque push sur la branche `asatida`.
 Les anciens `manifest.json` ne sont pas utilisés par la page : la source est `curriculum/`.
 Sur Streamlit, ajoutez aussi les pages du chapitre dans `PAGES` (`pages/curriculum.py`).
+
+## Où déposer un chapitre
+- Contenu web (pages et données) : `static/pwa/curriculum/<année>/[common | streams/<filière>]/<matière>/chapters/chXX_nom/`
+- Fiche du chapitre : `curriculum/<même chemin>/chapters/chXX_nom.py` (`hub_page` = chemin depuis `static/pwa/`)
+- Les moteurs et styles communs restent dans `static/pwa/` ; depuis un dossier de chapitre, préfixez-les par `../../../../../../../` (`../../../../../../` pour `common/`).
+- Pour le tableau de bord et le mode hors ligne, déclarez aussi le chapitre dans `static/pwa/app.js`.
