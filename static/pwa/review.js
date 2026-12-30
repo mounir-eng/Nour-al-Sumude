@@ -23,7 +23,7 @@ function parseNumber(value){
 }
 function near(actual,expected,tol){if(actual===null)return false;const t=(tol===undefined||tol===null)?Math.max(Math.abs(expected)*.005,expected===0?1e-9:1e-40):Number(tol);return Math.abs(actual-expected)<=t}
 function progress(){const done=C.lessons.filter(l=>ls(l.id).complete).length,pct=Math.round(done*100/C.lessons.length);const all=read(PROGRESS_KEY,{});all[C.id]={percent:pct,completed:done,total:C.lessons.length,updatedAt:new Date().toISOString()};save(PROGRESS_KEY,all);return {done,pct}}
-function visual(kind){const m={
+function visual(kind){if(C.visuals&&C.visuals[kind])return C.visuals[kind];const m={
  momentum:'<div><div class="viz-row"><span class="viz-big">🚚</span><span class="viz-arrow">────▶</span></div><div class="viz-row"><span class="viz-label"><bdi class="rv-ltr" dir="ltr">m</bdi> كبير</span><span class="viz-label">v</span><span class="viz-label">P = mv</span></div><div class="viz-caption">الكتلة والسرعة معًا تحددان الزخم</div></div>',
  delta:'<div><div class="viz-row"><span class="viz-arrow">vᵢ ───▶</span><span class="viz-big">⚽</span><span class="viz-arrow">◀── v_f</span></div><div class="viz-caption">ارسم الاتجاهين قبل كتابة <bdi class="rv-ltr" dir="ltr">v_f − v_i</bdi></div></div>',
  impulse:'<div><div class="viz-row"><span class="viz-big">🦶</span><span class="viz-arrow">F × Δt ───▶</span><span class="viz-big">⚽</span></div><div class="viz-caption">القوة والزمن يصنعان الدفع معًا</div></div>',
