@@ -1,0 +1,1 @@
+window.UNIT_DATA = {"id":"physics12-textbook-electric","title":"تمارين الكتاب — الكهرباء المتحركة","subject":"physics","grade":12,"version":"0.1.0","status":"needs-verification","note":"[يحتاج تحقق] تُضاف بعد إرفاق صفحات الطبعة المعتمدة.","questions":[]};
