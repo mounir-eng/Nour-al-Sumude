@@ -177,5 +177,20 @@ $("next").onclick=()=>{if(S[i].still){i=0;st=0;}else if(st<3)st++;else{i++;st=0;
 $("prev").onclick=()=>{if(st>0&&!S[i].still)st--;else if(i>0){i--;st=3;}show();};
 show();
 </script>
+<style>
+html.embedded{--bg:#fff;--card:#fff;--ink:#12212e;--mut:#5b6b79;--line:#d5dee5;--a:#0b6fa4;--b:#b45309;--t:#1f7a4d;--n:#c0392b;color-scheme:light}
+html.embedded,html.embedded body{height:auto;overflow:hidden}
+html.embedded body{padding:2px;background:transparent}
+html.embedded main{height:auto;max-height:none}
+html.embedded section{flex:none}
+html.embedded svg{flex:none;height:auto;min-height:0;max-height:300px}
+</style>
+<script>
+if(window.parent!==window){
+ document.documentElement.classList.add('embedded');
+ const box=document.querySelector('main'),send=()=>parent.postMessage({samedLab:true,height:Math.ceil(box.getBoundingClientRect().height)+8},'*');
+ new ResizeObserver(send).observe(box);addEventListener('load',send);
+}
+</script>
 </body>
 </html>

@@ -55,3 +55,31 @@ body.review-page .rv-lesson-head .tag{display:inline-block;font-size:13px!import
 body.review-page .rv-lesson-head h2{font-size:1.35rem!important;line-height:1.6!important}
 body.review-page :is(.rv-ltr,.rv-solution-line,.rv-givens span,.rv-substitution,.rv-equation,code),body.review-page :is(.rv-solution-line,.rv-substitution,.rv-equation) *{font-family:'Tajawal',sans-serif!important}
 body.review-page input{font-size:18px!important}
+
+/* فهم الدرس: رأس صغير حتى يبدأ التلميذ بالدرس مباشرة */
+body.rv-direct .rv-hero{display:flex!important;align-items:center;justify-content:space-between;gap:12px;padding:12px 18px!important;border-radius:16px;margin-bottom:12px}
+body.rv-direct .rv-hero p,body.rv-direct .rv-route,body.rv-direct .rv-progress>span,body.rv-direct .rv-progress>small{display:none!important}
+body.rv-direct .rv-hero h1{font-size:22px!important;margin:4px 0 0}
+body.rv-direct .rv-progress{border:0;padding:0;margin:0;display:block}
+body.rv-direct .rv-ring{width:60px;height:60px;margin:0}body.rv-direct .rv-ring b{font-size:15px}
+body.rv-direct .rv-top{flex-wrap:wrap;justify-content:flex-start}
+body.rv-direct .rv-top{margin-bottom:8px}
+body.rv-direct .rv-hero{padding:8px 16px!important;margin-bottom:8px}
+body.rv-direct .rv-hero h1{font-size:19px!important;margin:2px 0 0}
+body.rv-direct .rv-kicker{padding:1px 10px}
+body.rv-direct .rv-ring{width:50px;height:50px}
+body.rv-direct .rv-shell>.rv-map-head{display:none}
+body.rv-direct .rv-map button{min-width:132px;padding:7px 10px}
+body.rv-direct .rv-map button b{margin:0}
+body.rv-direct .rv-map button small{display:none}
+body.rv-direct .rv-lesson-head{padding:10px 16px!important;margin:4px 0 8px}
+body.rv-direct .rv-lesson-head h2{font-size:22px!important;margin:4px 0}
+body.rv-direct .rv-lesson-head p{margin:0}
+.rv-lab{padding:12px 6px!important}.rv-lab h3{padding-inline:10px}
+.rv-lab-frame{display:block;width:100%;height:640px;border:0;background:transparent}
+.rv-lab-frame+.rv-lab-frame{border-top:2px dashed #cfe0e4;margin-top:12px;padding-top:12px}
+.rv-ask{position:fixed;inset:0;z-index:1000;background:rgba(10,35,50,.62);display:grid;place-items:center;padding:18px}
+.rv-ask-card{background:#fff;border-radius:22px;padding:26px 22px;max-width:390px;width:100%;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,.3)}
+.rv-ask-icon{font-size:40px}.rv-ask-card h2{margin:6px 0;font-size:24px}.rv-ask-card p{margin:0 0 18px;color:#536b78;line-height:1.9}
+.rv-ask-card button{display:block;width:100%;min-height:50px;border-radius:14px;font:inherit;font-weight:800;cursor:pointer;margin-top:10px;border:2px solid #1f6671;background:#fff;color:#1f6671}
+.rv-ask-card #askNo{background:#1f6671;color:#fff}

@@ -1,8 +1,11 @@
 (()=>{
 'use strict';
 const C=window.REVIEW_COURSE,app=document.getElementById('reviewApp');
+const MOMENTUM='physics12-review-momentum';
 if(!C||!app){if(app)app.textContent='تعذر تحميل محتوى المراجعة.';return}
 app.classList.remove('rv-loading');
+const STAGE=C.id===MOMENTUM?'فهم الدرس':'مراجعة الوحدة';
+if(C.id===MOMENTUM)document.body.classList.add('rv-direct');
 document.body.dataset.theme=C.theme;
 const STATE_KEY='samed-review-state-'+C.id,PROGRESS_KEY='samed-offline-progress-v1';
 const esc=v=>String(v??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -48,21 +51,40 @@ function videosHtml(){
  var tabs=vs.map(function(v,i){return '<button class="rv-vtab'+(i===act?' active':'')+'" data-video="'+i+'">'+mixed(v.title)+'</button>'}).join('');
  var v=vs[act],id=ytId(v.url);
  var frame=id?'<div class="rv-vframe"><iframe src="https://www.youtube-nocookie.com/embed/'+esc(id)+'" title="'+esc(v.title)+'" loading="lazy" allowfullscreen allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture" referrerpolicy="strict-origin-when-cross-origin" frameborder="0"></iframe></div>':'';
- return '<section class="rv-videos">${videosHtml()}<div class="rv-map-head"><h2>\ud83c\udfa5 '+VIDEO_HEADING+'</h2><small>\u064a\u062d\u062a\u0627\u062c \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0627\u062a\u0635\u0627\u0644\u0627\u064b \u0628\u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a</small></div>'+(vs.length>1?'<nav class="rv-vtabs">'+tabs+'</nav>':'')+frame+'<a class="rv-vlink" href="'+esc(v.url)+'" target="_blank" rel="noopener">\u0641\u062a\u062d \u0639\u0644\u0649 \u064a\u0648\u062a\u064a\u0648\u0628 \u2197</a></section>';
+ return '<section class="rv-videos"><div class="rv-map-head"><h2>\ud83c\udfa5 '+VIDEO_HEADING+'</h2><small>\u064a\u062d\u062a\u0627\u062c \u0627\u0644\u062a\u0634\u063a\u064a\u0644 \u0627\u062a\u0635\u0627\u0644\u0627\u064b \u0628\u0627\u0644\u0625\u0646\u062a\u0631\u0646\u062a</small></div>'+(vs.length>1?'<nav class="rv-vtabs">'+tabs+'</nav>':'')+frame+'<a class="rv-vlink" href="'+esc(v.url)+'" target="_blank" rel="noopener">\u0641\u062a\u062d \u0639\u0644\u0649 \u064a\u0648\u062a\u064a\u0648\u0628 \u2197</a></section>';
 }
 const LAB={pr1:[1],pr2:[3],pr3:[2],pr4:[2],pr5:[3],pr6:[4,5],pr7:[6]};
 const LAB_NAMES=['الزخم الخطي','الدفع','نظرية الدفع والزخم','حفظ الزخم','التصادم','أنواع التصادمات'];
 function labHtml(id){
- const list=C.id==='physics12-review-momentum'&&LAB[id];if(!list)return '';
- return '<section class="rv-card rv-lab" style="padding:10px 6px"><h3>🧪 شاهد التجربة</h3>'+list.map(n=>`<button type="button" class="rv-action" data-lab="${n}" aria-expanded="false">▶ تجربة: ${LAB_NAMES[n-1]}</button>`).join('')+'<div id="labBox"></div></section>';
+ const list=C.id===MOMENTUM&&LAB[id];if(!list)return '';
+ return '<section class="rv-card rv-lab" data-lesson="'+id+'"><h3>🧪 التجربة</h3>'+list.map(n=>`<iframe class="rv-lab-frame" title="${LAB_NAMES[n-1]}" src="activity-momentum-${n}.html"></iframe>`).join('')+'</section>';
 }
-function toggleLab(button){
- const box=document.getElementById('labBox'),open=button.getAttribute('aria-expanded')!=='true';
- document.querySelectorAll('[data-lab]').forEach(b=>{b.setAttribute('aria-expanded','false');b.textContent='▶ تجربة: '+LAB_NAMES[b.dataset.lab-1]});
- box.replaceChildren();if(!open)return;
- const frame=document.createElement('iframe');frame.title=LAB_NAMES[button.dataset.lab-1];frame.src='activity-momentum-'+button.dataset.lab+'.html';
- frame.style.cssText='display:block;width:100%;height:85vh;min-height:500px;max-height:660px;border:0;border-radius:12px;margin-top:10px';
- box.append(frame);button.setAttribute('aria-expanded','true');button.textContent='✕ إغلاق التجربة';frame.scrollIntoView({block:'nearest',behavior:'smooth'});
+addEventListener('message',e=>{if(!e.data||!e.data.samedLab)return;document.querySelectorAll('.rv-lab-frame').forEach(f=>{if(f.contentWindow===e.source)f.style.height=Math.min(1600,Math.max(320,Number(e.data.height)||0))+'px'})});
+// نعيد رسم الدرس دون تحريك التجربة من مكانها، حتى لا تبدأ من جديد عند الضغط على «تحقق»
+function paint(html,id){
+ const lab=app.querySelector('.rv-lab');
+ if(!lab||lab.dataset.lesson!==id){app.innerHTML=html;return}
+ const next=document.createElement('div');next.innerHTML=html;
+ (function morph(o,n){
+  if(o===lab)return;
+  const oc=[...o.children],nc=[...n.children];
+  const keep=oc.find(c=>c===lab||c.contains(lab)),at=nc.findIndex(c=>c.matches('.rv-lab')||c.querySelector('.rv-lab'));
+  oc.forEach(c=>{if(c!==keep)c.remove()});
+  nc.slice(0,at).forEach(c=>o.insertBefore(c,keep));
+  nc.slice(at+1).forEach(c=>o.appendChild(c));
+  morph(keep,nc[at]);
+ })(app,next);
+}
+function askPrereq(){
+ if(C.id!==MOMENTUM)return;
+ const KEY='samed-prereq-answer-'+C.id;
+ if(read(KEY,null)||Object.values(S.lessons).some(s=>s.complete||s.attempts||s.choice))return;
+ const box=document.createElement('div');box.className='rv-ask';
+ box.innerHTML='<div class="rv-ask-card" role="dialog" aria-modal="true" aria-labelledby="askTitle"><div class="rv-ask-icon">👋</div><h2 id="askTitle">هل تحتاج إلى مراجعة؟</h2><p>قبل أن تبدأ: يمكنك مراجعة الأساسيات من الصفين 10 و11.</p><button type="button" id="askYes">نعم، أراجع أولًا</button><button type="button" id="askNo">لا، أبدأ الدرس</button></div>';
+ document.body.append(box);
+ box.querySelector('#askYes').onclick=()=>{save(KEY,'yes');location.href='physics-foundation.html'};
+ box.querySelector('#askNo').onclick=()=>{save(KEY,'no');box.remove()};
+ box.querySelector('#askNo').focus();
 }
 function render(){
  S.active=Math.max(0,Math.min(C.lessons.length-1,Number(S.active)||0));const L=C.lessons[S.active],T=ls(L.id),P=progress();save(STATE_KEY,S);
@@ -77,12 +99,11 @@ function render(){
  const cpMsg=T.checkpointMessage?`<div class="rv-message ${T.checkpointOk?'ok':'warn'}">${mixed(T.checkpointMessage)}</div>`:'';
  const symbols=L.symbols.map(s=>`<div class="rv-symbol"><code>${subx(esc(s.symbol))}</code><span>${mixed(s.meaning)}<small>${esc(s.unit||'')}</small></span></div>`).join('');
  const complete=T.complete?'<div class="rv-complete">✓ أحسنت! أنهيت الدرس.</div>':'';
- const finish=P.done===C.lessons.length?`<section class="rv-finish"><h3>🎉 اكتملت مراجعة الوحدة</h3><p>انتقل الآن إلى تمارين الكتاب.</p><a href="${C.theme==='physics'?'physics-textbook.html':'chemistry-textbook.html'}">المرحلة 2: تمارين الكتاب ←</a></section>`:'';
- app.innerHTML=`<div class="rv-shell"><header class="rv-top"><a class="rv-back" href="${C.theme==='physics'?'physics-hub.html':'chemistry-hub.html'}">→ مسار الوحدة</a><div class="rv-breadcrumb"><bdi class="rv-ltr" dir="ltr">1</bdi> مراجعة الدرس ← <bdi class="rv-ltr" dir="ltr">2</bdi> تمارين الكتاب ← <bdi class="rv-ltr" dir="ltr">3</bdi> تدريب إضافي</div></header><section class="rv-hero"><div class="rv-hero-copy"><span class="rv-kicker">${esc(C.icon)} مراجعة الوحدة</span><h1>${mixed(C.title)}</h1><p>${mixed(C.subtitle)}</p><p class="rv-source">${mixed(C.source_note)}</p></div><div class="rv-progress"><div class="rv-ring" style="background:conic-gradient(#45d7bd ${P.pct}%,rgba(255,255,255,.15) 0)"><b>${P.pct}%</b></div><span>تقدمك</span><small><bdi class="rv-ltr" dir="ltr">${P.done}</bdi> من <bdi class="rv-ltr" dir="ltr">${C.lessons.length}</bdi> دروس</small></div></section><div class="rv-route"><div class="active"><b>1</b><span>افهم الدرس</span></div><div><b>2</b><span>تمارين الكتاب</span></div><div><b>3</b><span>تدريب إضافي</span></div></div><div class="rv-map-head"><h2>الدروس</h2><small>اختر أي درس</small></div><nav class="rv-map" aria-label="الدروس">${map}</nav><section class="rv-lesson-head"><span class="tag">الدرس <bdi class="rv-ltr" dir="ltr">${S.active+1}</bdi> من <bdi class="rv-ltr" dir="ltr">${C.lessons.length}</bdi></span><h2>${mixed(L.title)}</h2><p><b>ستتعلم:</b> ${mixed(L.objective)}</p></section><div class="rv-layout"><main><div class="rv-story"><b>🤔 فكّر</b><br>${mixed(L.hook)}</div>${labHtml(L.id)}<section class="rv-card"><h3>الشرح</h3>${L.explanation.map(p=>`<p class="rv-paragraph">${mixed(p)}</p>`).join('')}<div class="rv-points">${points}</div></section>${visual(L.visual)}<section class="rv-formula"><small>القانون</small><div class="rv-equation">${subx(esc(L.formula))}</div><p>${mixed(L.formula_note||'')}</p></section><section class="rv-card"><div class="rv-example-head"><div><h3>مثال: ${mixed(L.example.title)}</h3><p class="rv-example-q">${mixed(L.example.question)}</p></div><span>دورك</span></div><div class="rv-givens">${givens}</div><div class="rv-plan">${plan}</div><div class="rv-substitution">${subx(esc(L.example.substitution))}</div><form id="exampleForm"><div class="rv-fields">${fields}</div><div class="rv-field rv-result-field"><label>${mixed(L.example.result.label)} ${L.example.result.unit?'<bdi class="rv-ltr" dir="ltr">('+esc(L.example.result.unit)+')</bdi>':''}</label><input name="__result" inputmode="decimal" value="${esc(T.values.__result||'')}" placeholder="${esc(L.example.result.placeholder||'')}"></div><button class="rv-action" type="submit">تحقق</button></form>${exMsg}${solution}${!T.exampleOk&&T.attempts>=2?'<div class="rv-message warn">تلميح: ضع كل عدد مكان رمزه.</div>':''}</section><section class="rv-card rv-check"><h3>سؤال سريع</h3><p class="rv-example-q">${mixed(L.checkpoint.question)}</p><form id="checkForm"><div class="rv-options">${cpOptions}</div><button class="rv-action" type="submit">تحقق</button></form>${cpMsg}</section>${complete}</main><aside class="rv-aside"><div class="rv-support"><b>🪜 تذكّر</b><br>${mixed(L.prerequisite)}</div><section class="rv-card"><h3>الرموز</h3><div class="rv-symbols">${symbols}</div></section><div class="rv-memory"><b>🧠 احفظ</b><br>${mixed(L.memory)}</div><div class="rv-mistake"><b>⚠️ خطأ شائع</b><br>${mixed(L.mistake)}</div><button id="resetLesson" class="rv-action secondary">إعادة هذا الدرس</button></aside></div><div class="rv-nav"><button id="prevLesson" ${S.active===0?'disabled':''}>→ السابق</button><button id="nextLesson" ${S.active===C.lessons.length-1?'disabled':''}>التالي ←</button></div>${finish}</div>`;
+ const finish=P.done===C.lessons.length?`<section class="rv-finish"><h3>🎉 ${C.id===MOMENTUM?'أنهيت فهم الدرس':'اكتملت مراجعة الوحدة'}</h3><p>انتقل الآن إلى تمارين الكتاب.</p><a href="${C.theme==='physics'?'physics-textbook.html':'chemistry-textbook.html'}">المرحلة 2: تمارين الكتاب ←</a></section>`:'';
+ const html=`<div class="rv-shell"><header class="rv-top"><a class="rv-back" href="${C.theme==='physics'?'physics-hub.html':'chemistry-hub.html'}">→ مسار الوحدة</a>${C.id===MOMENTUM?'<a class="rv-back" href="physics-foundation.html">🧱 مراجعة الأساسيات</a>':''}<div class="rv-breadcrumb"><bdi class="rv-ltr" dir="ltr">1</bdi> ${C.id===MOMENTUM?'فهم الدرس':'مراجعة الدرس'} ← <bdi class="rv-ltr" dir="ltr">2</bdi> تمارين الكتاب ← <bdi class="rv-ltr" dir="ltr">3</bdi> تدريب إضافي</div></header><section class="rv-hero"><div class="rv-hero-copy"><span class="rv-kicker">${esc(C.icon)} ${STAGE}</span><h1>${mixed(C.title)}</h1><p>${mixed(C.subtitle)}</p><p class="rv-source">${mixed(C.source_note)}</p></div><div class="rv-progress"><div class="rv-ring" style="background:conic-gradient(#45d7bd ${P.pct}%,rgba(255,255,255,.15) 0)"><b>${P.pct}%</b></div><span>تقدمك</span><small><bdi class="rv-ltr" dir="ltr">${P.done}</bdi> من <bdi class="rv-ltr" dir="ltr">${C.lessons.length}</bdi> دروس</small></div></section><div class="rv-route"><div class="active"><b>1</b><span>افهم الدرس</span></div><div><b>2</b><span>تمارين الكتاب</span></div><div><b>3</b><span>تدريب إضافي</span></div></div><div class="rv-map-head"><h2>الدروس</h2><small>اختر أي درس</small></div><nav class="rv-map" aria-label="الدروس">${map}</nav><section class="rv-lesson-head"><span class="tag">الدرس <bdi class="rv-ltr" dir="ltr">${S.active+1}</bdi> من <bdi class="rv-ltr" dir="ltr">${C.lessons.length}</bdi></span><h2>${mixed(L.title)}</h2><p><b>ستتعلم:</b> ${mixed(L.objective)}</p></section><div class="rv-layout"><main><div class="rv-story"><b>🤔 فكّر</b><br>${mixed(L.hook)}</div>${labHtml(L.id)}<section class="rv-card"><h3>الشرح</h3>${L.explanation.map(p=>`<p class="rv-paragraph">${mixed(p)}</p>`).join('')}<div class="rv-points">${points}</div></section>${visual(L.visual)}<section class="rv-formula"><small>القانون</small><div class="rv-equation">${subx(esc(L.formula))}</div><p>${mixed(L.formula_note||'')}</p></section><section class="rv-card"><div class="rv-example-head"><div><h3>مثال: ${mixed(L.example.title)}</h3><p class="rv-example-q">${mixed(L.example.question)}</p></div><span>دورك</span></div><div class="rv-givens">${givens}</div><div class="rv-plan">${plan}</div><div class="rv-substitution">${subx(esc(L.example.substitution))}</div><form id="exampleForm"><div class="rv-fields">${fields}</div><div class="rv-field rv-result-field"><label>${mixed(L.example.result.label)} ${L.example.result.unit?'<bdi class="rv-ltr" dir="ltr">('+esc(L.example.result.unit)+')</bdi>':''}</label><input name="__result" inputmode="decimal" value="${esc(T.values.__result||'')}" placeholder="${esc(L.example.result.placeholder||'')}"></div><button class="rv-action" type="submit">تحقق</button></form>${exMsg}${solution}${!T.exampleOk&&T.attempts>=2?'<div class="rv-message warn">تلميح: ضع كل عدد مكان رمزه.</div>':''}</section><section class="rv-card rv-check"><h3>سؤال سريع</h3><p class="rv-example-q">${mixed(L.checkpoint.question)}</p><form id="checkForm"><div class="rv-options">${cpOptions}</div><button class="rv-action" type="submit">تحقق</button></form>${cpMsg}</section>${complete}</main><aside class="rv-aside"><div class="rv-support"><b>🪜 تذكّر</b><br>${mixed(L.prerequisite)}</div><section class="rv-card"><h3>الرموز</h3><div class="rv-symbols">${symbols}</div></section><div class="rv-memory"><b>🧠 احفظ</b><br>${mixed(L.memory)}</div><div class="rv-mistake"><b>⚠️ خطأ شائع</b><br>${mixed(L.mistake)}</div><button id="resetLesson" class="rv-action secondary">إعادة هذا الدرس</button></aside></div><div class="rv-nav"><button id="prevLesson" ${S.active===0?'disabled':''}>→ السابق</button><button id="nextLesson" ${S.active===C.lessons.length-1?'disabled':''}>التالي ←</button></div>${finish}</div>`;paint(html,L.id);
  bind();
 }
 function bind(){
- document.querySelectorAll('[data-lab]').forEach(b=>b.onclick=()=>toggleLab(b));
  document.querySelectorAll('[data-video]').forEach(function(b){b.onclick=function(){S.video=Number(b.dataset.video);save(STATE_KEY,S);render()}});
  document.querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>{S.active=Number(b.dataset.lesson);render();scrollTo({top:0,behavior:'smooth'})});
  document.getElementById('prevLesson').onclick=()=>{if(S.active>0){S.active--;render();scrollTo({top:0,behavior:'smooth'})}};
@@ -91,5 +112,5 @@ function bind(){
  document.getElementById('exampleForm').onsubmit=e=>{e.preventDefault();const L=C.lessons[S.active],T=ls(L.id),fd=new FormData(e.currentTarget);T.values={};for(const [k,v] of fd.entries())T.values[k]=v;T.attempts=(T.attempts||0)+1;const wrong=L.example.fields.filter(f=>!near(parseNumber(fd.get(f.key)),Number(f.answer))).map(f=>f.label);const r=L.example.result,resultOk=near(parseNumber(fd.get('__result')),Number(r.answer),r.tol);if(!wrong.length&&resultOk){T.exampleOk=true;T.exampleMessage='أحسنت، الحل صحيح.'}else{T.exampleOk=false;T.exampleMessage=wrong.length?'راجع موضع: '+wrong.join('، ')+'. طابق كل قيمة مع رمزها.':'التعويض صحيح، لكن الناتج العددي يحتاج مراجعة.'}T.complete=T.exampleOk&&T.checkpointOk;render()};
  document.getElementById('checkForm').onsubmit=e=>{e.preventDefault();const L=C.lessons[S.active],T=ls(L.id),fd=new FormData(e.currentTarget),choice=fd.get('choice');T.choice=choice===null?'':String(choice);if(choice===null){T.checkpointOk=false;T.checkpointMessage='اختر إجابة أولًا.'}else if(Number(choice)===Number(L.checkpoint.answer)){T.checkpointOk=true;T.checkpointMessage='صحيح. '+L.checkpoint.explain}else{T.checkpointOk=false;T.checkpointMessage='ليست الإجابة الصحيحة. حاول مرة أخرى.'}T.complete=T.exampleOk&&T.checkpointOk;render()};
 }
-render();
+render();askPrereq();
 })();
