@@ -54,3 +54,6 @@ form label{display:block;font-size:.9rem;color:var(--muted);margin-top:8px}
 .end{background:var(--okbg);border-color:#bfe3cf}
 .end h3{margin:0 0 4px}
 .end-actions{display:grid;gap:8px;margin-top:10px}
+
+.src{margin:8px 2px 0;font-size:13px;color:#6b7c88;line-height:1.7}
+.eqr{display:inline-block;direction:rtl;unicode-bidi:isolate;font-weight:700}
