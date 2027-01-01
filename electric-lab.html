@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تجارب الكهرباء المتحركة</title>
+<link rel="stylesheet" href="../../../../../../../fonts.css">
+<style>
+:root{--bg:#f4f7f9;--card:#fff;--ink:#12212e;--mut:#5b6b79;--line:#d5dee5;--a:#0b6fa4;--b:#b45309;--t:#1f7a4d;--n:#c0392b;--glow:#ffc400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Tajawal,system-ui,Tahoma,sans-serif;padding:8px}
+main{max-width:640px;margin:auto;display:flex;flex-direction:column;gap:6px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+h1{font-size:1.05rem;margin:6px 0 2px}
+svg{width:100%;height:auto;max-height:300px;display:block;direction:ltr}
+button{font:inherit;color:inherit;min-height:44px;padding:2px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+button[aria-pressed=true]{border:2px solid var(--a);font-weight:700}
+.pick,.tabs{display:flex;gap:4px}.pick button,.tabs button{flex:1;min-height:38px;padding:0 4px;font-size:.88rem}
+.tabs{border-top:1px solid var(--line);padding-top:6px}
+#say{min-height:6em;margin-top:6px}#say p{margin:0 0 6px}#say b{font-weight:700}
+#say p.key{font-weight:700;border-inline-start:4px solid var(--a);padding-inline-start:8px}
+#say p.eq{text-align:center;font-weight:700}
+.nav{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+#next{background:var(--a);border-color:var(--a);color:#fff;font-weight:700}
+button:disabled{opacity:.4}bdi{white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<section>
+<div class="pick" id="pick"></div>
+<h1 id="h"></h1>
+<svg id="v" viewBox="0 0 360 230" role="img"></svg>
+<div class="tabs" id="tabs"><button type="button" data-s="0">قبل</button><button type="button" data-s="1">أثناء</button><button type="button" data-s="2">بعد</button><button type="button" data-s="3">الاستنتاج</button></div>
+<div id="say" aria-live="polite"></div>
+</section>
+<div class="nav"><button type="button" id="prev">السابق</button><button type="button" id="next"></button></div>
+</main>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+/* ---------- نصوص ---------- */
+const B=x=>`<bdi dir="ltr">${x}</bdi>`,p=x=>`<p>${x}</p>`,key=x=>`<p class="key">${x}</p>`,eq=x=>`<p class="eq">${B(x)}</p>`,ask=x=>p('<b>توقّع:</b> '+x);
+
+/* ---------- الرسم ---------- */
+const AR=/[\u0600-\u06FF]/;
+/* في النص العربي: نعزل الأرقام والرموز حتى لا ينقلب ترتيبها، و start/end تعني يمين/يسار النقطة كما في الرسم */
+const LATIN=/[A-Za-zΩε0-9−](?:[A-Za-zΩε0-9₀-₉ .=+×÷\/·−-]*[A-Za-zΩε0-9₀-₉])?/g;
+const T=(x,y,s,c='ink',z=13,a='middle')=>{s=String(s);const ar=AR.test(s);if(ar){s=s.replace(LATIN,'\u2066$&\u2069');a={start:'end',end:'start'}[a]||a}
+ return `<text x="${x}" y="${y}" fill="var(--${c})" font-size="${z}" font-weight="700" text-anchor="${a}"${ar?' direction="rtl"':''}>${s}</text>`};
+const W=(d,c='ink',w=2.4,extra='')=>`<path d="${d}" fill="none" stroke="var(--${c})" stroke-width="${w}" stroke-linejoin="round" ${extra}/>`;
+const dot=(x,y,c='a',r=3.6)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="var(--${c})"/>`;
+function along(pts){const seg=[];let len=0;for(let i=1;i<pts.length;i++){const l=Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]);seg.push([len,l,pts[i-1],pts[i]]);len+=l}
+ return {len,at:s=>{s=((s%len)+len)%len;const g=seg.find(g=>s<=g[0]+g[1])||seg[seg.length-1],k=g[1]?(s-g[0])/g[1]:0;return [g[2][0]+(g[3][0]-g[2][0])*k,g[2][1]+(g[3][1]-g[2][1])*k]}}}
+/* شحنات متحركة: shift = المسافة المقطوعة بالبكسل */
+function flow(pts,shift,gap=26,c='a',r=3.2){const P=along(pts);let o='';const n=Math.floor(P.len/gap),step=P.len/n;for(let i=0;i<n;i++){const q=P.at(shift+i*step);o+=dot(q[0],q[1],c,r)}return o}
+/* بطارية رأسية، الموجب إلى أعلى */
+const bat=(x,y,label,side=-1)=>`<rect x="${x-14}" y="${y-6}" width="28" height="12" fill="var(--card)"/>`+W(`M${x-14} ${y-6}h28`,'ink',2.5)+W(`M${x-7} ${y+6}h14`,'ink',6)+T(x+(side<0?-20:20),y-7,'+','n',14)+(label?T(x+side*16,y+15,label,'ink',12,side<0?'end':'start'):'');
+const res=(x,y,label,vert=false,below=false)=>{const w=vert?18:46,h=vert?46:18;return `<rect x="${x-w/2}" y="${y-h/2}" width="${w}" height="${h}" rx="3" fill="var(--card)" stroke="var(--ink)" stroke-width="2.4"/>`+(vert?T(x-14,y+4,label,'ink',12,'end'):T(x,below?y+25:y-14,label,'ink',12))};
+const bulb=(x,y,g,label,lx,ly)=>`<circle cx="${x}" cy="${y}" r="${15+13*g}" fill="var(--glow)" opacity="${g*.38}"/><circle cx="${x}" cy="${y}" r="14" fill="var(--card)"/><circle cx="${x}" cy="${y}" r="14" fill="var(--glow)" opacity="${g}" stroke="none"/><circle cx="${x}" cy="${y}" r="14" fill="none" stroke="var(--ink)" stroke-width="2.4"/>`+W(`M${x-10} ${y-10}l20 20M${x+10} ${y-10}l-20 20`,'ink',1.6)+(label?T(lx??x,ly??y-22,label,'ink',12):'');
+const meter=(x,y,l,val,vx,vy,a='middle')=>`<circle cx="${x}" cy="${y}" r="15" fill="var(--card)" stroke="var(--a)" stroke-width="3"/>`+T(x,y+5,l,'a',14)+(val!=null?T(vx??x,vy??y+31,val,'a',13,a):'');
+const sw=(x,y,open)=>`<rect x="${x-18}" y="${y-5}" width="36" height="10" fill="var(--card)"/>`+dot(x-17,y,'ink',3.5)+dot(x+17,y,'ink',3.5)+W(open?`M${x-17} ${y}L${x+12} ${y-18}`:`M${x-17} ${y}H${x+17}`,open?'n':'t',3);
+const cut=(x,y,vert)=>`<rect x="${x-(vert?20:24)}" y="${y-(vert?24:20)}" width="${vert?40:48}" height="${vert?48:40}" fill="var(--card)"/>`+T(x,y+5,'✕','n',20);
+const LOOP=[[50,40],[310,40],[310,170],[50,170],[50,40]];
+const loop=()=>W('M50 40H310V170H50Z');
+
+/* ---------- التجارب ---------- */
+/* draw(s,t): s المرحلة 0..3، t ثوانٍ منذ بدء المرحلة */
+const LABS={
+1:[
+{h:'لماذا يضيء المصباح فورًا؟',go:'أغلق المفتاح',
+ draw(s,t){const on=s>0,back=[...LOOP].reverse(),P=along(back),me=P.at(40+(on?(s>1?34+(s-2)*6+t*2:t*11):0));
+  return loop()+bat(50,105,'')+sw(150,40,!on)+bulb(310,105,on?1:0)+flow(back,on?t*11:0,24)+dot(me[0],me[1],'b',6.5)+T(180,200,'النقاط إلكترونات، والبرتقالي واحد منها','mut',12)+(on?T(180,222,'(الحركة في الرسم أسرع كثيرًا من الحقيقة)','mut',11):'')},
+ say:[p('السلك مملوء بالإلكترونات حتى قبل إغلاق المفتاح.')+ask('هل يضيء المصباح فورًا، أم عندما يصل إليه الإلكترون البرتقالي؟'),
+  p('أغلقنا المفتاح، فبدأت <b>كل</b> الإلكترونات تتحرك في اللحظة نفسها.'),
+  p('أضاء المصباح فورًا، والإلكترون البرتقالي لم يتحرك إلا قليلًا.'),
+  key('المصباح لا ينتظر إلكترونًا من بعيد.')+p('الإلكترونات الموجودة فيه تتحرك فورًا، مثل أنبوب مملوء بالكرات: تدفع كرة من طرف فتخرج أخرى من الطرف الآخر حالًا.')]},
+{h:'كيف نقيس شدة التيار؟',go:'ابدأ العدّ 3 ثوانٍ',
+ draw(s,t){const k=s===0?0:s===1?Math.min(t,3):3,m=s===0?0:s===1?Math.min(t,3):3+t;
+  const line=(y,rate,name,c)=>{let o=W(`M20 ${y}H340`,'line',14);for(let x=(m*rate*40)%40;x<320;x+=40)o+=dot(20+x,y,c,8);return o+W(`M200 ${y-22}v44`,'n',2.5,'stroke-dasharray="5 4"')+T(20,y-22,name,'ink',13,'start')+T(340,y-22,`${Math.floor(k*rate+1e-6)} C`,c,18,'end')};
+  return line(62,1,'السلك الأول','a')+line(152,2,'السلك الثاني','b')+T(180,205,`الزمن: ${k.toFixed(0)} s`,'ink',15)+T(180,224,'كل دائرة تمثل شحنة 1 C','mut',11)},
+ say:[p('نعدّ الشحنة التي تعبر الخط الأحمر في كل سلك.')+ask('في أي السلكين التيار أشد؟'),
+  p('في السلك الأول تعبر دائرة كل ثانية، وفي الثاني دائرتان.'),
+  p('بعد '+B('3 s')+' عبرت '+B('3 C')+' في الأول و '+B('6 C')+' في الثاني.')+eq('I₁ = 3 / 3 = 1 A    ،    I₂ = 6 / 3 = 2 A'),
+  key('شدة التيار = الشحنة ÷ الزمن.')+eq('I = Δq / Δt')+p('الأمبير يعني كولومًا واحدًا كل ثانية.')]},
+{h:'هل تستهلك المقاومة التيار؟',go:'أغلق المفتاح',
+ draw(s,t){const on=s>0,v=on?'0.30 A':'0.00 A';
+  return loop()+bat(50,105,'9 V')+flow(LOOP,on?t*30:0,30)+res(180,40,'30 Ω')+meter(105,40,'A',v,105,75)+meter(255,40,'A',v,255,75)+sw(180,170,!on)+T(105,18,'قبل المقاومة','mut',12)+T(255,18,'بعد المقاومة','mut',12)},
+ say:[p('وضعنا أميترًا قبل المقاومة وآخر بعدها.')+ask('أي الأميترين يقرأ تيارًا أكبر؟'),
+  p('أغلقنا المفتاح، فمرّت الشحنات في الأميترين والمقاومة.'),
+  p('القراءتان متساويتان: '+B('0.30 A')+' قبل المقاومة وبعدها.'),
+  key('التيار لا يُستهلك.')+p('الشحنة لا تختفي داخل المقاومة. الذي يتحول إلى حرارة هو <b>طاقتها</b>.')]}
+],
+2:[
+{h:'ماذا يحدث إذا زاد الجهد؟',go:'اجعل الجهد 3 V',next2:'اجعل الجهد 4.5 V',
+ draw(s,t){const V=[1.5,3,4.5,4.5][s],I=V*10;
+  let o=loop()+bat(50,105,V+' V')+flow(LOOP,t*I*1.6,30)+res(180,40,'100 Ω')+meter(310,105,'A',I+' mA',288,110,'end');
+  const row=[[1.5,15],[3,30],[4.5,45]];o+=T(250,198,'V','mut',12)+T(250,218,'I','mut',12);
+  row.forEach((r,i)=>{const show=i<=Math.min(s,2);o+=T(195-i*70,198,r[0]+' V',show?'ink':'line',13)+T(195-i*70,218,show?r[1]+' mA':'؟',show?'a':'mut',13)});return o},
+ say:[p('الجهد '+B('1.5 V')+' والتيار '+B('15 mA')+'.')+ask('إذا ضاعفنا الجهد، كم يصير التيار؟'),
+  p('ضاعفنا الجهد إلى '+B('3 V')+'، فتضاعف التيار إلى '+B('30 mA')+'.'),
+  p('صار الجهد ثلاثة أمثال، فصار التيار ثلاثة أمثال: '+B('45 mA')+'.'),
+  key('النسبة V / I ثابتة، وهي المقاومة.')+eq('1.5/0.015 = 3/0.030 = 4.5/0.045 = 100 Ω')+p('هذا قانون أوم، ويصح عندما لا تتغير حرارة المقاومة.')]},
+{h:'سلك قصير وسلك طويل',go:'أغلق الدارتين',
+ draw(s,t){const on=s>0;const one=(top,len,I,name)=>{const bot=top+70,pts=[[50,top],[310,top],[310,bot],[50,bot],[50,top]];let z=`M110 ${top}`;for(let i=0;i<len/6;i++)z+=`l3 ${i%2?9:-9}l3 ${i%2?-9:9}`;
+   return W(`M50 ${top}H310V${bot}H50Z`)+flow(pts,on?t*I*200:0,30)+bat(50,top+35,'3 V')+`<rect x="110" y="${top-6}" width="${len}" height="12" fill="var(--card)"/>`+W(z,'b',2.6)+T(110+len/2,top-13,name,'b',12)+meter(310,top+35,'A',on?I.toFixed(2)+' A':'0.00 A',288,top+40,'end')};
+  return one(30,60,0.30,'الطول L')+one(140,132,0.15,'الطول 2L')},
+ say:[p('سلكان من المادة نفسها والسمك نفسه، والثاني أطول مرتين.')+ask('في أي دارة يكون التيار أكبر؟'),
+  p('أغلقنا الدارتين بالبطارية نفسها.'),
+  p('السلك القصير: '+B('0.30 A')+'. السلك الطويل: '+B('0.15 A')+'.'),
+  key('السلك الأطول مقاومته أكبر.')+p('تضاعف الطول فتضاعفت المقاومة من '+B('10 Ω')+' إلى '+B('20 Ω')+'، فنقص التيار إلى النصف.')]},
+{h:'سلك رفيع وسلك غليظ',go:'أغلق الدارتين',
+ draw(s,t){const on=s>0;const one=(top,w,I,name)=>{const bot=top+70,pts=[[50,top],[310,top],[310,bot],[50,bot],[50,top]];
+   return W(`M50 ${top}H310V${bot}H50Z`)+bat(50,top+35,'3 V')+`<rect x="130" y="${top-w/2}" width="100" height="${w}" rx="2" fill="var(--b)"/>`+flow(pts,on?t*I*200:0,30)+T(180,top-14,name,'b',12)+meter(310,top+35,'A',on?I.toFixed(2)+' A':'0.00 A',288,top+40,'end')};
+  return one(30,7,0.15,'المساحة A')+one(140,16,0.30,'المساحة 2A')},
+ say:[p('سلكان من المادة نفسها والطول نفسه، ومساحة مقطع الثاني مرتين.')+ask('أيهما يمر فيه تيار أكبر؟'),
+  p('أغلقنا الدارتين بالبطارية نفسها.'),
+  p('السلك الرفيع: '+B('0.15 A')+'. السلك الغليظ: '+B('0.30 A')+'.'),
+  key('السلك الأغلظ مقاومته أصغر.')+eq('R = ρ L / A')+p('لذلك تكون أسلاك الأجهزة القوية غليظة حتى لا تسخن.')]}
+],
+3:[
+{h:'مصباحان على التوالي',go:'أغلق المفتاح',next2:'انزع مصباحًا',
+ draw(s,t){const on=s===1,out=s>=2;
+  return loop()+bat(50,105,'6 V')+flow(LOOP,on?t*30:0,30)+bulb(150,40,on?.4:0,on?'3 V':'')+(out?cut(260,40):bulb(260,40,on?.4:0,on?'3 V':''))+meter(310,105,'A',on?'0.50 A':'0.00 A',288,110,'end')+sw(180,170,s===0)},
+ say:[p('مصباحان متماثلان على طريق واحد.')+ask('إذا نزعنا أحدهما، هل يبقى الآخر مضيئًا؟'),
+  p('المصباحان يضيئان بضعف، لأن جهد البطارية يتوزع عليهما: '+B('3 V')+' لكل منهما.'),
+  p('نزعنا مصباحًا، فانطفأ الآخر وصار التيار صفرًا.'),
+  key('على التوالي طريق واحد.')+p('إذا انقطع في أي مكان توقف التيار كله، كما في سلسلة مصابيح الزينة القديمة.')]},
+{h:'مصباحان على التوازي',go:'أغلق المفتاح',next2:'انزع مصباحًا',
+ draw(s,t){const on=s>0,two=s===1;const b1=[[50,40],[200,40],[200,170],[50,170],[50,40]],b2=[[50,40],[290,40],[290,170],[50,170],[50,40]];
+  return W('M50 40H290V170H50Z M200 40V170')+bat(50,105,'6 V')+(on?flow(b1,t*30,34):'')+(two?flow(b2,t*30+17,34):'')+bulb(200,105,on?1:0,on?'6 V':'',232,108)+(s>=2?cut(290,105,true):bulb(290,105,two?1:0,two?'6 V':'',322,108))+sw(110,40,s===0)+T(110,190,on?`تيار البطارية: ${two?2:1} A`:'تيار البطارية: 0 A','a',14)},
+ say:[p('المصباحان أنفسهما، لكن لكل منهما طريق خاص.')+ask('إذا نزعنا أحدهما، ماذا يحدث للآخر؟'),
+  p('كل مصباح عليه جهد البطارية كاملًا '+B('6 V')+'، فيضيء بقوة. تيار البطارية '+B('2 A')+'.'),
+  p('نزعنا مصباحًا، فبقي الآخر مضيئًا كما كان. نقص تيار البطارية إلى '+B('1 A')+'.'),
+  key('على التوازي كل فرع مستقل.')+p('لهذا توصل أجهزة البيت على التوازي: تطفئ واحدًا ويبقى غيره يعمل.')]},
+{h:'دارة مختلطة: اقطع فرعًا',go:'أغلق المفتاح',next2:'اقطع فرع 3 Ω',
+ draw(s,t){const on=s>0,after=s>=2,b6=[[50,40],[220,40],[220,170],[50,170],[50,40]],b3=[[50,40],[300,40],[300,170],[50,170],[50,40]];
+  let o=W('M50 40H300V170H50Z M220 40V170')+bat(50,105,'12 V')+(on?flow(b6,t*(after?36:20),32):'')+(on&&!after?flow(b3,t*40+16,32):'')+res(140,40,'4 Ω')+res(220,105,'6 Ω',true)+(after?cut(300,105,true):res(300,105,'3 Ω',true))+sw(95,170,!on);
+  if(on)o+=T(140,66,after?'1.2 A':'2 A','a',13)+T(232,145,after?'1.2 A':'0.67 A','a',13,'start')+(after?'':T(312,145,'1.33 A','a',13,'start'))+T(205,198,`الجهد على 6 Ω : ${after?'7.2':'4'} V`,'b',14);return o},
+ say:[p('المقاومتان '+B('6 Ω')+' و '+B('3 Ω')+' متوازيتان، ومعهما '+B('4 Ω')+' على التوالي.')+ask('إذا قطعنا فرع '+B('3 Ω')+'، هل يزيد تيار البطارية أم ينقص؟'),
+  p('المقاومة المكافئة '+B('6 Ω')+'، والتيار الكلي '+B('2 A')+'، ثم يتوزع على الفرعين.'),
+  p('بعد القطع صار التيار '+B('1.2 A')+'، وارتفع الجهد على '+B('6 Ω')+' من '+B('4 V')+' إلى '+B('7.2 V')+'.'),
+  key('قطع فرع متوازٍ يزيد المقاومة المكافئة.')+p('فينقص التيار الكلي، ويتغير توزيع الجهد على باقي العناصر.')]}
+],
+4:[
+{h:'على التوالي: أيهما أشد إضاءة؟',go:'أغلق المفتاح',
+ draw(s,t){const on=s>0;
+  return loop()+bat(50,105,'10 V')+flow(LOOP,on?t*30:0,30)+bulb(140,40,on?.22:0,'2 Ω')+bulb(260,40,on?.95:0,'8 Ω')+sw(180,170,!on)+(s>=2?T(140,80,'2 W','b',16)+T(260,80,'8 W','b',16)+T(180,115,'التيار واحد: 1 A','a',14):'')},
+ say:[p('مصباحان مقاومتاهما '+B('2 Ω')+' و '+B('8 Ω')+' على التوالي.')+ask('أيهما يضيء أكثر؟'),
+  p('يمر فيهما التيار نفسه، ومصباح '+B('8 Ω')+' أشد إضاءة.'),
+  eq('P = I² R')+eq('1² × 2 = 2 W    ،    1² × 8 = 8 W'),
+  key('على التوالي: المقاومة الأكبر قدرتها أكبر.')+p('لأن التيار واحد، فالقدرة تتبع R.')]},
+{h:'على التوازي: أيهما أشد إضاءة؟',go:'أغلق المفتاح',
+ draw(s,t){const on=s>0,b1=[[50,40],[190,40],[190,170],[50,170],[50,40]],b2=[[50,40],[290,40],[290,170],[50,170],[50,40]];
+  return W('M50 40H290V170H50Z M190 40V170')+bat(50,105,'4 V')+(on?flow(b1,t*64,34)+flow(b2,t*16+17,34):'')+bulb(190,105,on?.95:0,'2 Ω',155,110)+bulb(290,105,on?.22:0,'8 Ω',255,110)+sw(110,40,!on)+(s>=2?T(190,200,'8 W','b',16)+T(290,200,'2 W','b',16):'')},
+ say:[p('المصباحان أنفسهما الآن على التوازي.')+ask('هل يبقى مصباح '+B('8 Ω')+' هو الأشد إضاءة؟'),
+  p('انعكس الأمر: مصباح '+B('2 Ω')+' هو الأشد إضاءة.'),
+  eq('P = V² / R')+eq('4² / 2 = 8 W    ،    4² / 8 = 2 W'),
+  key('على التوازي: المقاومة الأصغر قدرتها أكبر.')+p('لأن الجهد واحد، والمقاومة الأصغر يمر فيها تيار أكبر.')]},
+{h:'ماذا تحسب فاتورة الكهرباء؟',go:'شغّل الجهازين',
+ draw(s,t){const k=s===0?0:s===1?Math.min(t/3,1):1;
+  const row=(y,name,P,h,c)=>{const E=P*h*k;return T(340,y-14,name,'ink',13,'end')+T(20,y-14,`${B0(P)} kW × ${(h*k).toFixed(0)} h`,'mut',12,'start')+`<rect x="20" y="${y}" width="320" height="26" rx="6" fill="var(--bg)" stroke="var(--line)"/><rect x="20" y="${y}" width="${E/6*320}" height="26" rx="6" fill="var(--${c})"/>`+T(180,y+48,`الطاقة: ${E.toFixed(1)} kW·h`,c,15)};
+  const B0=x=>x;return row(50,'مدفأة',2,3,'b')+row(160,'مصباح',0.1,10,'a')},
+ say:[p('مدفأة '+B('2 kW')+' تعمل '+B('3 h')+'، ومصباح '+B('0.1 kW')+' يعمل '+B('10 h')+'.')+ask('أيهما يستهلك طاقة أكبر؟'),
+  p('تزيد الطاقة مع مرور الساعات، وتزيد أسرع عند القدرة الأكبر.'),
+  p('المدفأة '+B('6 kW·h')+'، والمصباح '+B('1 kW·h')+' مع أنه عمل مدة أطول.'),
+  key('الطاقة = القدرة × الزمن.')+eq('E = P t')+p('الفاتورة تحسب الكيلوواط ساعة، وهي وحدة طاقة لا قدرة.')]}
+],
+5:[
+{h:'أين ذهب جزء من الجهد؟',go:'أغلق المفتاح',
+ draw(s,t){const on=s>0;
+  return loop()+`<rect x="22" y="58" width="56" height="96" rx="8" fill="none" stroke="var(--mut)" stroke-dasharray="5 4" stroke-width="1.6"/>`+bat(50,92,'')+res(50,130,'',true)+T(38,100,'ε','ink',13,'end')+T(36,136,'r','ink',13,'end')+flow(LOOP,on?t*40:0,30)+`<rect x="41" y="107" width="18" height="46" rx="3" fill="var(--card)" stroke="var(--ink)" stroke-width="2.4"/>`+W('M50 54H120V88 M50 162H120V122','a',1.8)+meter(120,105,'V',on?'10 V':'12 V',140,110,'start')+res(310,105,'5 Ω',true)+sw(220,40,!on)+T(50,190,'البطارية','mut',12)+(s>=2?T(210,196,'ضاع داخل البطارية: I r = 2 V','n',14):'')},
+ say:[p('بطارية '+B('ε = 12 V')+' ومقاومتها الداخلية '+B('r = 1 Ω')+'. المفتاح مفتوح، والفولتميتر يقرأ '+B('12 V')+'.')+ask('ماذا يقرأ بعد إغلاق المفتاح؟'),
+  p('مرّ تيار '+B('2 A')+'، فنزلت قراءة الفولتميتر إلى '+B('10 V')+'.'),
+  eq('V = ε − I r = 12 − 2 × 1 = 10 V'),
+  key('جزء من الجهد يضيع داخل البطارية.')+p('يساوي '+B('I r')+'. إذا لم يمر تيار لم يضع شيء، فيكون '+B('V = ε')+'.')]},
+{h:'لماذا يخفت ضوء السيارة؟',go:'شغّل المحرك',
+ draw(s,t){const m=s===1||s===2||s===3,b1=[[50,40],[200,40],[200,170],[50,170],[50,40]],b2=[[50,40],[300,40],[300,170],[50,170],[50,40]],g=m?.22:.95;
+  return W('M50 40H300V170H50Z M200 40V170')+bat(50,105,'12 V')+flow(b1,t*24,34)+(m?flow(b2,t*110+17,34):'')+bulb(200,105,g,'',0,0)+T(182,140,'المصباح','mut',12,'end')+`<circle cx="300" cy="105" r="22" fill="var(--card)" stroke="var(--ink)" stroke-width="2.4"/>`+T(300,110,'M','ink',16)+T(290,145,'المحرك','mut',12,'end')+sw(250,40,!m)+T(110,198,`تيار البطارية: ${m?200:10} A`,'a',14)+T(270,198,`جهدها: ${m?'8':'11.8'} V`,'b',14)},
+ say:[p('المصباح يعمل ويسحب '+B('10 A')+'. المقاومة الداخلية للبطارية '+B('0.02 Ω')+'.')+ask('ماذا يحدث للمصباح لحظة تشغيل المحرك؟'),
+  p('المحرك يسحب تيارًا كبيرًا جدًا، فيخفت المصباح.'),
+  eq('12 − 10 × 0.02 = 11.8 V')+eq('12 − 200 × 0.02 = 8 V'),
+  key('تيار كبير يعني ضياعًا كبيرًا داخل البطارية.')+p('فينقص الجهد الذي يصل إلى المصباح. تنبيه: لا تجرّب أبدًا على بطارية سيارة.')]},
+{h:'ارسم منحنى البطارية',go:'وصّل مقاومات',next2:'أكمل القياس',
+ draw(s,t){const X=I=>60+I*60,Y=V=>200-(V-6)*26,pts=[[0,12,'مفتوحة'],[1,11,'11 Ω'],[2,10,'5 Ω'],[4,8,'2 Ω']],n=s===0?1:s===1?Math.min(3,1+Math.floor(t/1.2+1)):4;
+  let o=W(`M60 22V200H330`,'ink',1.8)+T(52,14,'V (V)','ink',12)+T(345,196,'I (A)','ink',12,'end');
+  [8,10,12].forEach(v=>o+=T(52,Y(v)+4,v,'mut',12,'end')+W(`M60 ${Y(v)}H320`,'line',1));[1,2,3,4].forEach(i=>o+=T(X(i),216,i,'mut',12));
+  if(s>=2)o+=W(`M${X(0)} ${Y(12)}L${X(4)} ${Y(8)}`,'a',2.5);
+  pts.slice(0,n).forEach(q=>o+=dot(X(q[0]),Y(q[1]),'n',5.5)+T(X(q[0])+10,Y(q[1])-9,q[2],'ink',11,'start'));
+  if(s===3)o+=T(40,Y(12)-8,'ε','t',16)+T(285,60,'الميل = −r = −1','t',13);return o},
+ say:[p('نقيس جهد القطبين والتيار. والدارة مفتوحة: '+B('I = 0')+' و '+B('V = 12 V')+'.')+ask('إذا زاد التيار، هل يزيد الجهد أم ينقص؟'),
+  p('كلما صغّرنا المقاومة الخارجية زاد التيار ونقص الجهد.'),
+  p('النقاط كلها على خط مستقيم نازل.'),
+  key('تقاطع الخط مع محور الجهد هو ε.')+p('ومقدار ميله هو المقاومة الداخلية: كل '+B('1 A')+' زيادة ينقص الجهد '+B('1 V')+'.')]}
+],
+6:[
+{h:'من a إلى b: سلّم الجهد',go:'امشِ من a إلى b',
+ draw(s,t){return ladder(s,t,false)},
+ say:[p('التيار '+B('1 A')+' من a إلى b. نمشي من a ونسجل الجهد، ونبدأ من الصفر.')+ask('هل يكون جهد b أعلى من جهد a أم أقل؟'),
+  p('في المقاومة ننزل '+B('3 V')+'، وفي المصدر نصعد '+B('6 V')+'، وفي المقاومة الداخلية ننزل '+B('1 V')+'.'),
+  eq('V_b − V_a = −3 + 6 − 1 = +2 V'),
+  key('فرق الجهد هو مجموع الصعود والنزول.')+p('مثل الدرج: لا يهم كم صعدت ونزلت، يهم أين انتهيت بالنسبة إلى البداية.')]},
+{h:'ولو مشينا من b إلى a؟',go:'امشِ من b إلى a',
+ draw(s,t){return ladder(s,t,true)},
+ say:[p('الدارة نفسها والتيار نفسه، لكننا نمشي بالعكس.')+ask('كم سيكون '+B('Va − Vb')+'؟'),
+  p('الآن كل إشارة تنعكس: نصعد '+B('1 V')+'، ثم ننزل '+B('6 V')+'، ثم نصعد '+B('3 V')+'.'),
+  eq('V_a − V_b = +1 − 6 + 3 = −2 V'),
+  key('العدد نفسه والإشارة معكوسة.')+p('لذلك نحدد دائمًا من أين نبدأ وأين ننتهي.')]}
+],
+7:[
+{h:'ماذا يحدث عند العقدة؟',go:'مرّر التيار',
+ draw(s,t){const on=s>0,f=(pts,I,c)=>on?flow(pts,t*I*18,24,c):'';
+  return W('M30 115H330 M180 25V205','ink',2.6)+f([[30,115],[180,115]],3,'a')+f([[180,205],[180,115]],2,'a')+f([[180,115],[330,115]],4,'b')+f([[180,115],[180,25]],1,'b')+dot(180,115,'ink',7)+T(80,100,'3 A →','a',15)+T(192,180,'2 A ↑','a',15,'start')+T(280,100,'4 A →','b',15)+T(192,55,s>=2?'I = 1 A ↑':'I = ? ↑','n',16,'start')},
+ say:[p('تياران يدخلان العقدة: '+B('3 A')+' و '+B('2 A')+'. ويخرج منها '+B('4 A')+' وتيار مجهول.')+ask('كم التيار المجهول؟'),
+  p('الشحنات تدخل وتخرج، ولا تتجمع في العقدة.'),
+  eq('3 + 2 = 4 + I  →  I = 1 A'),
+  key('الداخل إلى العقدة يساوي الخارج منها.')+p('هذا قانون كيرتشوف الأول، وهو حفظ الشحنة.')]},
+{h:'دورة كاملة في الحلقة',go:'امشِ دورة كاملة',
+ draw(s,t){const lv=[0,12,11,5,1,0],xs=[40,100,155,215,270,325],name=['ε₁','r₁','R','ε₂','r₂'],d=['+12','−1','−6','−4','−1'],Y=v=>185-v*12,k=s===0?0:s===1?Math.min(t/3.5,1)*5:5;
+  let o=W(`M25 ${Y(0)}H340`,'line',1.5,'stroke-dasharray="4 4"'),path=`M${xs[0]} ${Y(0)}`;
+  for(let i=0;i<5;i++){if(k<=i)break;const f=Math.min(1,k-i);path+=`L${xs[i]+(xs[i+1]-xs[i])*f} ${Y(lv[i])+(Y(lv[i+1])-Y(lv[i]))*f}`;if(f===1)o+=T((xs[i]+xs[i+1])/2,Math.min(Y(lv[i]),Y(lv[i+1]))-7,d[i],d[i][0]==='+'?'t':'n',13)}
+  o+=W(path,'a',3.5);name.forEach((n,i)=>o+=T((xs[i]+xs[i+1])/2,215,n,'ink',14));return o+dot(xs[0],Y(0),'ink',4)+(s>=2?T(240,40,'المجموع = 0','t',16):'')},
+ say:[p('مصدران متعاكسان '+B('12 V')+' و '+B('4 V')+'، و '+B('R = 6 Ω')+' و '+B('r = 1 Ω')+' لكل مصدر. التيار '+B('1 A')+'.')+ask('بعد دورة كاملة، على أي جهد ننتهي؟'),
+  p('نصعد في المصدر الأول، ثم ننزل في كل عنصر بعده.'),
+  eq('+12 − 1 − 6 − 4 − 1 = 0'),
+  key('مجموع تغيرات الجهد في الحلقة صفر.')+p('لأننا عدنا إلى النقطة نفسها. هذا قانون كيرتشوف الثاني، وهو حفظ الطاقة.')]},
+{h:'ولو كان المصدر الثاني أقوى؟',go:'اجعل ε₂ = 20 V',
+ draw(s,t){const rev=s>0,e2=rev?20:4,path=rev?[...LOOP].reverse():LOOP;
+  let o=loop()+bat(50,105,'')+bat(310,105,'',1)+flow(path,t*30,30)+res(180,40,'6 Ω')+T(36,130,'12 V','ink',13,'end')+T(324,130,e2+' V',rev?'n':'ink',13,'start')+T(180,110,rev?'التيار: I = −1 A':'التيار: I = 1 A',rev?'n':'a',16)+T(180,80,rev?'↺ عكس المفترض':'↻ كما افترضنا','mut',13);
+  if(s>=2)o+=T(180,200,'المصدر الأول يُشحن، وجهده 13 V','b',14);return o},
+ say:[p('المصدر الأول '+B('12 V')+' أقوى من الثاني '+B('4 V')+'، فيدفع التيار '+B('1 A')+'.')+ask('ماذا يحدث إذا رفعنا الثاني إلى '+B('20 V')+'؟'),
+  p('انعكس اتجاه التيار، لأن المصدر الثاني صار هو الأقوى.'),
+  eq('I = (12 − 20) / 8 = −1 A')+eq('V₁ = ε₁ + I r₁ = 12 + 1 × 1 = 13 V'),
+  key('الإشارة السالبة تعني أن الاتجاه عكس المفترض.')+p('والمصدر الذي يدخله التيار من قطبه الموجب يُشحن، فيكون جهده أكبر من ε.')]}
+]};
+
+/* سلّم الجهد للدرس 6 */
+function ladder(s,t,back){
+ const top=W('M30 45H330')+dot(30,45,'ink',5)+dot(330,45,'ink',5)+T(30,30,'a','ink',15)+T(330,30,'b','ink',15)+res(90,45,'3 Ω')+`<rect x="160" y="30" width="40" height="30" fill="var(--card)"/>`+W('M172 35v20','ink',6)+W('M188 30v30','ink',2.5)+T(192,28,'+','n',13)+T(180,76,'6 V','ink',12)+res(270,45,'r = 1 Ω')+T(135,14,'I = 1 A →','a',12);
+ const xs=back?[330,240,140,30]:[30,140,240,330],lv=back?[0,1,-5,-2]:[0,-3,3,2],d=back?['+1','−6','+3']:['−3','+6','−1'],Y=v=>150-v*11,k=s===0?0:s===1?Math.min(t/3,1)*3:3;
+ let o=top+W(`M20 ${Y(0)}H340`,'line',1.5,'stroke-dasharray="4 4"')+T(8,Y(0)+4,'0','mut',12),path=`M${xs[0]} ${Y(0)}`,px=xs[0],py=Y(0);
+ for(let i=0;i<3;i++){if(k<=i)break;const f=Math.min(1,k-i);px=xs[i]+(xs[i+1]-xs[i])*f;py=Y(lv[i])+(Y(lv[i+1])-Y(lv[i]))*f;path+=`L${px} ${py}`;if(f===1){const steep=Math.abs(lv[i+1]-lv[i])>4;o+=T((xs[i]+xs[i+1])/2-(steep?14:0),(Y(lv[i])+Y(lv[i+1]))/2+(steep?-8:-9),d[i]+' V',d[i][0]==='+'?'t':'n',13,steep?'end':'middle')}}
+ o+=W(path,'a',3.5)+dot(px,py,'b',6);
+ if(s>=2)o+=T(180,224,back?'انتهينا تحت البداية بـ 2 V':'انتهينا فوق البداية بـ 2 V','b',14);return o;
+}
+
+/* ---------- التشغيل ---------- */
+let lesson=1,i=0,st=0,t0=0,raf=0,visible=true,last=0;
+const NEXT=['','ماذا حدث؟','لماذا؟'];
+const list=()=>LABS[lesson];
+function draw(now){const e=list()[i];$('v').innerHTML=e.draw(st,Math.max(0,(now-t0)/1000))}
+function loopAnim(now){raf=0;if(!visible)return;if(now-last>33){last=now;draw(now)}if(st>0||lesson===2)raf=requestAnimationFrame(loopAnim)}
+function run(){cancelAnimationFrame(raf);raf=0;draw(performance.now());if(st>0||lesson===2)raf=requestAnimationFrame(loopAnim)}
+function show(){
+ const e=list()[i];t0=performance.now();
+ $('h').textContent=`التجربة ${i+1}: ${e.h}`;$('v').setAttribute('aria-label',e.h);
+ $('say').innerHTML=e.say[st];
+ [...$('pick').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ [...$('tabs').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===st));
+ const lastOne=i===list().length-1;
+ $('next').textContent=st===0?e.go:st===1?(e.next2||NEXT[1]):st===2?NEXT[2]:lastOne?'أعد من البداية':'التجربة التالية';
+ $('prev').disabled=i===0&&st===0;
+ run();
+}
+function start(){
+ lesson=Number(location.hash.slice(1))||1;if(!LABS[lesson])lesson=1;i=0;st=0;
+ $('pick').innerHTML=list().map((e,j)=>`<button type="button">تجربة ${j+1}</button>`).join('');
+ [...$('pick').children].forEach((b,j)=>b.onclick=()=>{i=j;st=0;show()});
+ show();
+}
+[...$('tabs').children].forEach(b=>b.onclick=()=>{st=Number(b.dataset.s);show()});
+$('next').onclick=()=>{if(st<3)st++;else{i=(i+1)%list().length;st=0}show()};
+$('prev').onclick=()=>{if(st>0)st--;else if(i>0){i--;st=3}show()};
+addEventListener('hashchange',start);
+if('IntersectionObserver'in window)new IntersectionObserver(es=>{visible=es[es.length-1].isIntersecting;if(visible)run()}).observe($('v'));
+start();
+})();
+if(window.parent!==window){
+ document.body.style.padding='2px';document.body.style.background='transparent';
+ const box=document.querySelector('main'),send=()=>parent.postMessage({samedLab:true,height:Math.ceil(box.getBoundingClientRect().height)+8},'*');
+ new ResizeObserver(send).observe(box);addEventListener('load',send);
+}
+</script>
+</body>
+</html>
