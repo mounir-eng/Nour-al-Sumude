@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>الدرس 2: الدفع</title>
+<meta name="claude:search" content="تجارب مرئية بالعربية للدفع: قوة تؤثر في كرة مدة من الزمن.">
+<style>
+:root{--bg:#f4f7f9;--card:#fff;--ink:#12212e;--mut:#5b6b79;--line:#d5dee5;--a:#0b6fa4;--b:#b45309;--t:#1f7a4d;--n:#c0392b;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f171e;--card:#18232d;--ink:#e8eef3;--mut:#9fb0be;--line:#2c3c49;--a:#5bb8e8;--b:#f0a04b;--t:#5fcf97;--n:#ff8a7e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 system-ui,"Segoe UI",Tahoma,sans-serif;padding:8px}
+main{max-width:640px;margin:auto}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+h1{font-size:1.15rem;margin:0}#n{color:var(--mut);font-size:.85rem}
+svg{width:100%;height:auto;display:block;direction:ltr}
+#say{margin:6px 0;min-height:3.4em;font-weight:600}
+#ask{margin:0;min-height:3.4em;border-top:1px solid var(--line);padding-top:6px}
+.nav{display:grid;grid-template-columns:1fr auto 2fr;gap:8px;margin-top:8px}
+button{font:inherit;color:inherit;min-height:52px;padding:4px 16px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+#next{background:var(--a);border-color:var(--a);color:var(--card);font-weight:700}
+button:disabled{opacity:.4}bdi{white-space:nowrap}
+html,body{height:100%}body{font-size:15px;line-height:1.55;overflow:auto}
+main{height:100%;max-height:560px;display:flex;flex-direction:column;gap:6px}
+section{flex:1;min-height:0;display:flex;flex-direction:column;padding:8px 10px}
+svg{flex:1 1 0;min-height:130px;max-height:250px;width:100%}
+h1{font-size:1rem}#say,#ask{min-height:0;margin:4px 0 0}
+.nav{margin:0}button{min-height:44px}
+.pick,.tabs{display:flex;gap:4px}.pick button,.tabs button{flex:1;min-height:34px;padding:0 4px;font-size:.85rem}
+button[aria-pressed=true]{border:2px solid var(--a);font-weight:700}
+.tabs{border-top:1px solid var(--line);padding-top:6px}
+svg{min-height:120px;max-height:230px}#say{min-height:4.8em;margin:6px 0 0}#say ul{margin:0;padding-inline-start:20px}
+#say p{margin:0 0 3px;font-weight:400;font-size:.92rem;line-height:1.5}#say b{font-weight:700}
+#say p.eq{text-align:center;font-weight:700}#say p.key{font-weight:700;border-inline-start:4px solid var(--a);padding-inline-start:8px}#say li{font-weight:400;font-size:.92rem;margin-bottom:2px}
+[hidden]{display:none!important}
+#say p{font-size:1rem;line-height:1.65;margin:0 0 6px}#say p.key{font-size:1.05rem}
+.tabs button{min-height:40px}svg{max-height:240px;min-height:150px}
+table{width:100%;border-collapse:collapse;font-size:.92rem;line-height:1.5}td,th{border:1px solid var(--line);padding:6px 4px;text-align:center}
+</style>
+<link rel="stylesheet" href="../../../../../../../fonts.css"></head>
+<body>
+<main>
+<section>
+<div class="pick" id="pick"></div>
+<h1 id="h"></h1>
+<svg id="v" viewBox="0 0 360 200" preserveAspectRatio="xMidYMid meet" role="img" aria-label="مضرب يدفع كرة"></svg>
+<div class="tabs" id="tabs"><button data-s="0">قبل</button><button data-s="1">أثناء</button><button data-s="2">بعد</button><button data-s="3">الاستنتاج</button></div>
+<div id="say" aria-live="polite"></div>
+</section>
+<div class="nav" style="grid-template-columns:1fr 2fr"><button id="prev">السابق</button><button id="next">التالي</button></div>
+</main>
+<script>
+const $=id=>document.getElementById(id);let i=0,st=0,raf=0;
+const B=x=>`<bdi dir=ltr>${x}</bdi>`,par=x=>`<p>${x}</p>`,key=x=>`<p class="key">${x}</p>`;
+const ask=x=>par("<b>توقّع:</b> "+x);
+const num=x=>(x>0?"+":"")+String(x).replace("-","−");
+const T=(x,y,t,c,z=14,rtl=false,a="middle")=>`<text x="${x}" y="${y}" fill="var(--${c})" font-size="${z}" font-weight="700" text-anchor="${a}"${rtl?' direction="rtl"':''}>${t}</text>`;
+const L=t=>`\u2066${t}\u2069`;
+const arrow=(x,y,len,c,w=6)=>{const d=Math.sign(len);return `<line x1="${x}" y1="${y}" x2="${x+len-d*9}" y2="${y}" stroke="var(--${c})" stroke-width="${w}"/><path d="M${x+len} ${y}l${-d*12} -9v18z" fill="var(--${c})"/>`;};
+const road=y=>`<line x1="0" y1="${y}" x2="360" y2="${y}" stroke="var(--line)" stroke-width="3"/>`;
+const FIRST="ادفع الكرة";
+const M=.5; /* كتلة الكرة (kg) */
+const b=(F,dt,v0=0)=>({F,dt,v0,v:v0+F*dt/M});
+const two="عندنا كرتان متماثلتان واقفتان. ";
+const S=[
+{h:"ما الدفع؟",c:[b(50,.1)],
+ say:[par("كرة كتلتها "+B("0.5 kg")+" واقفة، وخلفها مضرب.")+ask("سيدفعها المضرب بقوة "+B("50 N")+" مدة "+B("0.1 s")+". ماذا يحدث لها؟"),
+  par("المضرب يلمس الكرة ويدفعها مدة قصيرة: "+B("0.1 s")+"."),
+  par("انطلقت الكرة بسرعة "+B("10 m/s")+"، فصار لها زخم."),
+  key("الدفع = القوة × زمن تأثيرها.")+par("رمزه "+B("I")+". وهو في الرسم مساحة المستطيل.")]},
+{h:"زمن أطول",c:[b(50,.1),b(50,.2)],
+ say:[par(two+"القوة عليهما واحدة: "+B("50 N")+".")+ask("سندفع الثانية مدة أطول. أيتهما تصير أسرع؟"),
+  par("ندفع الأولى "+B("0.1 s")+"، والثانية "+B("0.2 s")+"."),
+  par("الثانية أسرع: "+B("20 m/s")+" مقابل "+B("10 m/s")+"."),
+  key("ضعف الزمن يعطي ضعف الدفع.")+par("لهذا يتابع اللاعب ركلته: ليطيل زمن لمس الكرة.")]},
+{h:"قوة أكبر",c:[b(50,.1),b(100,.1)],
+ say:[par(two+"سندفع كلًا منهما مدة "+B("0.1 s")+".")+ask("قوة الثانية ضعف قوة الأولى. ماذا تتوقع؟"),
+  par("القوة على الأولى "+B("50 N")+"، وعلى الثانية "+B("100 N")+"."),
+  par("الثانية أسرع: "+B("20 m/s")+" مقابل "+B("10 m/s")+"."),
+  key("ضعف القوة يعطي ضعف الدفع.")+par("مثل الركلة الأقوى: تنطلق الكرة أسرع.")]},
+{h:"طريقتان ونتيجة واحدة",c:[b(100,.1),b(50,.2)],
+ say:[par(two+"الأولى بقوة كبيرة مدة قصيرة، والثانية بقوة صغيرة مدة طويلة.")+ask("أيتهما تصير أسرع؟"),
+  par("الأولى "+B("100 N")+" مدة "+B("0.1 s")+"، والثانية "+B("50 N")+" مدة "+B("0.2 s")+"."),
+  par("سرعتاهما متساويتان: "+B("20 m/s")+"."),
+  key("المهم هو القوة × الزمن معًا.")+par("المستطيلان مختلفان في الشكل، ومتساويان في المساحة.")]},
+{h:"للدفع اتجاه",c:[b(-100,.1,10)],
+ say:[par("كرة تسير نحو اليمين بسرعة "+B("10 m/s")+"، وأمامها مضرب.")+ask("سيدفعها المضرب نحو اليسار بقوة "+B("100 N")+" مدة "+B("0.1 s")+". ماذا يحدث؟"),
+  par("المضرب يوقف الكرة، ثم يدفعها إلى الخلف."),
+  par("ارتدت الكرة نحو اليسار بسرعة "+B("10 m/s")+"."),
+  key("اتجاه الدفع هو اتجاه القوة.")+par("الدفع سالب، فتغير زخم الكرة من "+B("Pi = +5")+" إلى "+B("Pf = −5")+".")]},
+{h:"خلاصة الدرس",still:true,
+ sum:key("الدفع = القوة × الزمن")+`<p class="key">${B("I = F Δt")} ووحدته ${B("N·s")}</p>`+
+  par("<b>1.</b> زمن أطول يعطي دفعًا أكبر.")+par("<b>2.</b> قوة أكبر تعطي دفعًا أكبر.")+
+  par("<b>3.</b> القوة الكبيرة في زمن قصير قد تساوي قوة صغيرة في زمن طويل.")+par("<b>4.</b> للدفع اتجاه، وهو اتجاه القوة.")+
+  par("وفي الدرس القادم نربط الدفع بتغير الزخم.")}
+];
+const R=14,SC=60; /* نصف قطر الكرة، وعدد البكسلات لكل متر أثناء الدفع */
+const dur=(q,s)=>s===0?(q.c[0].v0?1200:0):s===1?600+10000*Math.max(...q.c.map(o=>o.dt)):s===2?1200:0;
+const bat=(face,g,d)=>`<rect x="${d>0?face-10:face}" y="${g-36}" width="10" height="36" rx="3" fill="var(--ink)"/>`;
+function rects(q){ /* العرض = الزمن، الارتفاع = القوة */
+  const one=q.c.length===1,neg=q.c[0].F<0;let out=T(180,18,"الدفع = مساحة المستطيل","ink",15,true);
+  q.c.forEach((o,j)=>{
+    const c=j?"b":"a",w=600*o.dt,h=Math.abs(o.F)*.9,cx=one?180:j?268:92,base=138;
+    out+=`<rect x="${cx-w/2}" y="${base-h}" width="${w}" height="${h}" fill="var(--${c})" opacity=".55" stroke="var(--${c})" stroke-width="2"/>`+
+      T(cx,base-h-8,`${L(Math.abs(o.F)+" N")}`,c,14)+T(cx,base+18,`${L(o.dt+" s")}`,c,14)+
+      T(cx,base+42,L(`I = ${neg?"−":""}${+(Math.abs(o.F)*o.dt).toFixed(1)} N·s`),c,15);
+  });
+  return out+T(180,206,"الارتفاع: القوة، والعرض: الزمن","mut",12,true);
+}
+function draw(k){
+  $("v").setAttribute("viewBox","0 0 360 216");
+  const q=S[i];
+  if(st===3){$("v").innerHTML=rects(q);return;}
+  const one=q.c.length===1,tmax=Math.max(...q.c.map(o=>o.dt));let out="";
+  q.c.forEach((o,j)=>{
+    const g=one?140:j?182:84,c=j?"b":"a",a=o.F/M,d=Math.sign(o.F),back=o.v0!==0;
+    const hit=back?270:70; /* مركز الكرة لحظة أول لمس */
+    const end=hit+SC*(o.v0*o.dt+a*o.dt*o.dt/2);
+    let x=hit,face=back?hit+R:hit-R-24,on=false,v=o.v0;
+    if(st===0){if(back)x=hit-40-160*(1-k);}
+    else if(st===1){
+      /* أولًا يصل المضرب (أو الكرة) إلى اللمس، ثم يبدأ الدفع */
+      const lead=600/(600+10000*tmax);
+      if(k<lead){const e=k/lead;if(back)x=hit-40*(1-e);else face=hit-R-24*(1-e);}
+      else{const t=Math.min(o.dt,(k-lead)/(1-lead)*tmax);x=hit+SC*(o.v0*t+a*t*t/2);on=t<o.dt;face=back?Math.max(hit,x)+R:x-R;v=o.v0+a*t;
+        if(!on)face=back?hit+R:end-R;}
+    } else {x=end+o.v*7*k;face=back?hit+R:end-R;v=o.v;}
+    out+=road(g)+bat(face,g,back?-1:1)+`<circle cx="${x}" cy="${g-R-2}" r="${R}" fill="var(--${c})"/>`;
+    const Y=g-52,cx=Math.min(300,Math.max(60,x));
+    if(st===0)out+=back?arrow(cx-30,Y+4,60,c)+T(cx,Y-9,L("10 m/s"),c):T(cx,Y+6,"واقفة",c,15,true);
+    else if(st===1){if(on){const len=d*(24+Math.abs(o.F)*.4);out+=arrow(cx-len/2,Y+4,len,"n")+T(cx,Y-9,L(Math.abs(o.F)+" N"),"n");}}
+    else out+=arrow(cx-o.v*1.5,Y+4,o.v*3,c)+T(cx,Y-9,L(Math.abs(o.v)+" m/s"),c);
+    const info=st===0?`Pi = ${num(M*o.v0)}${o.v0?" kg·m/s":""}`:st===2?`Pf = ${num(M*o.v)} kg·m/s`:`${L(o.dt+" s")}`;
+    out+=st===1?T(180,g+20,`مدة الدفع: ${info}`,c,13,true):T(180,g+20,L(info),c,13);
+  });
+  $("v").innerHTML=out;
+}
+function show(){
+  cancelAnimationFrame(raf);const q=S[i];
+  $("h").textContent=q.still?q.h:"التجربة "+(i+1)+": "+q.h;
+  $("v").style.display=q.still?"none":"";$("tabs").hidden=!!q.still;
+  $("say").innerHTML=q.still?q.sum:q.say[st];
+  document.querySelectorAll("#pick button").forEach((x,k)=>x.setAttribute("aria-pressed",k===i));
+  document.querySelectorAll("#tabs button").forEach((x,k)=>x.setAttribute("aria-pressed",k===st));
+  $("prev").disabled=i===0&&st===0;
+  $("next").textContent=q.still?"من البداية":[FIRST,"ماذا حدث بعده؟","ماذا نستنتج؟",i===S.length-2?"الخلاصة":"التجربة التالية"][st];
+  if(q.still)return;
+  const ms=dur(q,st);
+  if(!ms){draw(1);return;}
+  let t0=null;const step=ts=>{t0??=ts;const k=Math.min(1,(ts-t0)/ms);draw(k);if(k<1)raf=requestAnimationFrame(step);};
+  draw(0);raf=requestAnimationFrame(step);
+}
+$("pick").innerHTML=S.map((q,k)=>`<button data-i="${k}">${q.still?"الخلاصة":k+1}</button>`).join("");
+$("pick").onclick=e=>{const x=e.target.closest("button");if(x){i=+x.dataset.i;st=0;show();}};
+$("tabs").onclick=e=>{const x=e.target.closest("button");if(x){st=+x.dataset.s;show();}};
+$("next").onclick=()=>{if(S[i].still){i=0;st=0;}else if(st<3)st++;else{i++;st=0;}show();};
+$("prev").onclick=()=>{if(st>0&&!S[i].still)st--;else if(i>0){i--;st=3;}show();};
+show();
+</script>
+<style>
+html.embedded{--bg:#fff;--card:#fff;--ink:#12212e;--mut:#5b6b79;--line:#d5dee5;--a:#0b6fa4;--b:#b45309;--t:#1f7a4d;--n:#c0392b;color-scheme:light}
+html.embedded,html.embedded body{height:auto;overflow:hidden}
+html.embedded body{padding:2px;background:transparent}
+html.embedded main{height:auto;max-height:none}
+html.embedded section{flex:none}
+html.embedded svg{flex:none;height:auto;min-height:0;max-height:300px}
+</style>
+<script>
+if(window.parent!==window){
+ document.documentElement.classList.add('embedded');
+ const box=document.querySelector('main'),send=()=>parent.postMessage({samedLab:true,height:Math.ceil(box.getBoundingClientRect().height)+8},'*');
+ new ResizeObserver(send).observe(box);addEventListener('load',send);
+}
+</script>
+</body>
+</html>
