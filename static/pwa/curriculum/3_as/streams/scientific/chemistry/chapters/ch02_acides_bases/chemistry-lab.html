@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تجارب الحموض والقواعد</title>
+<link rel="stylesheet" href="../../../../../../../fonts.css">
+<style>
+:root{--bg:#f4f7f9;--card:#fff;--ink:#12212e;--mut:#5b6b79;--line:#d5dee5;--a:#0b6fa4;--b:#b45309;--t:#1f7a4d;--n:#c0392b;--glow:#ffc400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Tajawal,system-ui,Tahoma,sans-serif;padding:8px}
+main{max-width:640px;margin:auto;display:flex;flex-direction:column;gap:6px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+h1{font-size:1.05rem;margin:6px 0 2px}
+svg{width:100%;height:auto;max-height:300px;display:block;direction:ltr}
+button{font:inherit;color:inherit;min-height:44px;padding:2px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+button[aria-pressed=true]{border:2px solid var(--a);font-weight:700}
+.pick,.tabs{display:flex;gap:4px}.pick button,.tabs button{flex:1;min-height:38px;padding:0 4px;font-size:.88rem}
+.tabs{border-top:1px solid var(--line);padding-top:6px}
+#say{min-height:6em;margin-top:6px}#say p{margin:0 0 6px}#say b{font-weight:700}
+#say p.key{font-weight:700;border-inline-start:4px solid var(--a);padding-inline-start:8px}
+#say p.eq{text-align:center;font-weight:700}
+.nav{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+#next{background:var(--a);border-color:var(--a);color:#fff;font-weight:700}
+button:disabled{opacity:.4}bdi{white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<section>
+<div class="pick" id="pick"></div>
+<h1 id="h"></h1>
+<svg id="v" viewBox="0 0 360 230" role="img"></svg>
+<div class="tabs" id="tabs"><button type="button" data-s="0">قبل</button><button type="button" data-s="1">أثناء</button><button type="button" data-s="2">بعد</button><button type="button" data-s="3">الاستنتاج</button></div>
+<div id="say" aria-live="polite"></div>
+</section>
+<div class="nav"><button type="button" id="prev">السابق</button><button type="button" id="next"></button></div>
+</main>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+/* ---------- نصوص ---------- */
+const B=x=>`<bdi dir="ltr">${x}</bdi>`,p=x=>`<p>${x}</p>`,key=x=>`<p class="key">${x}</p>`,eq=x=>`<p class="eq">${B(x)}</p>`,ask=x=>p('<b>توقّع:</b> '+x);
+
+/* ---------- أدوات رسم ---------- */
+const AR=/[\u0600-\u06FF]/;
+/* في النص العربي: نعزل الأرقام والرموز حتى لا ينقلب ترتيبها، و start/end تعني يمين/يسار النقطة كما في الرسم */
+const LATIN=/[A-Za-z0-9×−+\[\]][A-Za-z0-9₀-₉⁰¹²³⁴-⁹⁺⁻²³ .=×÷\/·−+\[\]()%-]*[A-Za-z0-9₀-₉⁰¹²³⁴-⁹⁺⁻%\]]|[0-9]/g;
+const col=c=>c[0]==='#'?c:`var(--${c})`;
+const T=(x,y,s,c='ink',z=13,a='middle')=>{s=String(s);const ar=AR.test(s);if(ar){s=s.replace(LATIN,'\u2066$&\u2069');a={start:'end',end:'start'}[a]||a}
+ return `<text x="${x}" y="${y}" fill="${col(c)}" font-size="${z}" font-weight="700" text-anchor="${a}"${ar?' direction="rtl"':''}>${s}</text>`};
+const W=(d,c='ink',w=2.4,extra='')=>`<path d="${d}" fill="none" stroke="${col(c)}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+const dot=(x,y,c='a',r=5,extra='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${col(c)}" ${extra}/>`;
+const rect=(x,y,w,h,c,extra='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${col(c)}" ${extra}/>`;
+const clamp=v=>Math.max(0,Math.min(1,v));
+const mix=(a,b,k)=>a+(b-a)*clamp(k);
+const RED='#c0392b',BLUE='#2b6cb0',GRAY='#5b7370',TEAL='#1d6f6a',VIO='#7751b5',HOT='#d97a1e',WATER='#e3f1fa';
+const ion=(x,y,s,c,r=14,z=11)=>dot(x,y,c,r)+T(x,y+z*.36,s,'#ffffff',z);
+const cup=(x,y,w,h,fill=WATER)=>rect(x,y+12,w,h-12,fill)+W(`M${x} ${y}V${y+h}H${x+w}V${y}`,'ink',2.4);
+const wob=(t,i,a=2.5)=>a*Math.sin(t*2.2+i*1.7);
+const pairdots=(x,y)=>dot(x-5,y,'ink',3.2)+dot(x+5,y,'ink',3.2);
+const arrow=(x1,y1,x2,y2,c,w=3)=>{const a=Math.atan2(y2-y1,x2-x1),h=10,p=k=>`${(x2-h*Math.cos(a+k)).toFixed(1)} ${(y2-h*Math.sin(a+k)).toFixed(1)}`;return W(`M${x1} ${y1}L${x2} ${y2}M${p(.5)}L${x2} ${y2}L${p(-.5)}`,c,w)};
+/* مصباح يضيء بقدر b بين 0 و 1 */
+const bulb=(x,y,b)=>(b?dot(x,y,'#ffc400',14+b*16,`opacity="${.18+b*.25}"`):'')+`<circle cx="${x}" cy="${y}" r="13" fill="${b>.5?'#ffd54a':b?'#ffedb0':'#ffffff'}" stroke="var(--ink)" stroke-width="2.4"/>`+W(`M${x-6} ${y+3}q3-9 6 0t6 0`,'mut',1.6);
+/* منحنى المعايرة: 25 mL من حمض 0.1 M مع NaOH 0.1 M */
+function phAt(v,ka){const na=.1*v/(25+v),ca=.1*25/(25+v);let lo=0,hi=14;for(let k=0;k<40;k++){const m=(lo+hi)/2,h=10**-m,an=ka?ka*ca/(ka+h):ca;if(h+na-1e-14/h-an>0)lo=m;else hi=m}return(lo+hi)/2}
+
+/* ---------- التجارب ---------- */
+const LABS={
+1:[
+{h:'ماذا يحدث للحمض والقاعدة في الماء؟',go:'ضع HCl في الماء',next2:'ضع NaOH في الماء',
+ draw(s,t){let o=cup(190,70,150,120)+cup(20,70,150,120)+T(265,212,'كأس الحمض','n')+T(95,212,'كأس القاعدة','a');
+  const put=(x0,plus,minus,cp,cm,k,mol)=>{let g='';[[35,120],[105,112],[45,165],[108,160]].forEach(([dx,dy],i)=>{
+    if(k<=0){const bx=x0+18+(i%2)*68,by=16+Math.floor(i/2)*28;g+=rect(bx,by,46,22,GRAY,'rx="11"')+T(bx+23,by+16,mol,'#ffffff',10);return}
+    const drop=clamp(k*2),split=clamp(k*2-1),x=x0+dx+wob(t,i),y=mix(40,dy,drop)+wob(t,i+2);
+    if(split<=0)g+=rect(x-6,y-11,46,22,GRAY,'rx="11"')+T(x+17,y+5,mol,'#ffffff',10);
+    else g+=ion(x+17-split*20,y-split*4,plus,cp)+ion(x+17+split*18,y+split*6,minus,cm)});return g};
+  o+=put(190,'H⁺','Cl⁻',RED,GRAY,s===0?0:s===1?t/2.4:1,'HCl');
+  o+=put(20,'Na⁺','OH⁻',GRAY,BLUE,s<2?0:s===2?t/2.4:1,'NaOH');
+  if(s===3)o+=T(265,62,'يزيد H⁺','n',15)+T(95,62,'يزيد OH⁻','a',15);
+  return o},
+ say:[p('كأسان فيهما ماء. فوقهما جزيئات HCl وهو حمض، ووحدات NaOH وهي قاعدة.')+ask('ماذا يحدث لها داخل الماء؟ هل تبقى كما هي؟'),
+  p('ينقسم كل HCl إلى H⁺ و Cl⁻. الأيون H⁺ هو الذي يعطي صفة الحموضة.'),
+  p('وتنقسم كل وحدة NaOH إلى Na⁺ و OH⁻.'),
+  key('أرهينيوس: الحمض يزيد H⁺ في الماء، والقاعدة تزيد OH⁻.')+p('الأيون H⁺ لا يبقى وحده، بل يرتبط بالماء فيصير H₃O⁺.')]},
+{h:'أيّ الحمضين أقوى؟',go:'ضع الخارصين',
+ draw(s,t){const k=s===0?0:s===1?clamp(t/5):1;
+  const tube=(x,name,rate,size)=>{let g=W(`M${x-30} 80V185q30 24 60 0V80`,'ink',2.4)+rect(x-28,110,56,76,WATER);
+    if(s>0){g+=rect(x-16,mix(60,184,clamp((s===1?t:9)/.6)),32,12,'#8a949b','rx="3"');const n=Math.round(rate*(s===1?clamp(t-.6):1));
+      for(let i=0;i<n;i++){const yy=180-((t*55+i*(70/n)+i*23)%68);g+=dot(x-22+(i*37)%44,yy,'#ffffff',4,'stroke="var(--a)" stroke-width="1.6"')}}
+    const r=12+size*k*18;return g+`<ellipse cx="${x}" cy="${80-r}" rx="${r*.8}" ry="${r}" fill="#ffe1c2" stroke="var(--b)" stroke-width="2"/>`+T(x,212,name,'ink',13)};
+  return tube(270,'HCl',16,1)+tube(90,'CH₃COOH',4,.25)+(s>1?T(270,228,'غاز أكثر','n',12)+T(90,228,'غاز أقل','mut',12):'')+T(180,226,s?'':'التركيز نفسه','mut',12)},
+ say:[p('أنبوبان فيهما حمضان بالتركيز والحجم نفسيهما، وفوق كلٍّ منهما بالون يجمع الغاز.')+ask('سنضع قطعة خارصين في كلٍّ منهما. هل يمتلئ البالونان بالسرعة نفسها؟'),
+  p('يتصاعد غاز الهيدروجين H₂ من الأنبوبين، لكن ليس بالسرعة نفسها.'),
+  p('في المدة نفسها جمع HCl غازًا أكثر بكثير من CH₃COOH.'),
+  key('HCl أقوى: يتأين أكثر فيعطي H₃O⁺ أكثر.')+p('السلامة: لا نلمس الحموض ولا نقرب لهبًا من غاز الهيدروجين، ونلبس النظارة الواقية.')]}
+],
+2:[
+{h:'من يعطي البروتون ومن يأخذه؟',go:'قرّب الجزيئين',
+ draw(s,t){const k=s===0?0:s===1?clamp(t/2.4):1;const a=mix(70,100,k*2),b=mix(290,250,k*2),m=clamp(k*2-1);
+  let o=ion(a,115,m>=1?'Cl⁻':'Cl',TEAL,30,15)+ion(b,115,m>=1?'H₃O⁺':'H₂O',BLUE,34,14);
+  const hx=mix(a+36,b-40,m),hy=115-Math.sin(Math.PI*m)*55;o+=ion(hx,hy,m>0&&m<1?'H⁺':'H',RED,14,12);
+  if(s===1&&m>0)o+=arrow(a+40,45,b-40,45,RED);
+  if(s>=2)o+=T(a,175,'قاعدة مرافقة','t')+T(b,175,'حمض مرافق','n')+T(a,55,'كان HCl','mut',12)+T(b,55,'كان H₂O','mut',12);
+  else o+=T(a,175,'HCl')+T(b,175,'H₂O');
+  if(s===3)o+=T(180,215,'HCl/Cl⁻   و   H₃O⁺/H₂O','ink',14);
+  return o},
+ say:[p('جزيء HCl وجزيء ماء.')+ask('شيء صغير سينتقل من أحدهما إلى الآخر. ما هو؟'),
+  p('ينتقل البروتون H⁺ من HCl إلى الماء.'),
+  p('بعد الانتقال صار HCl أيون Cl⁻، وصار الماء H₃O⁺.'),
+  key('مانح البروتون حمض، ومستقبله قاعدة.')+p('وكل مادتين تختلفان ببروتون واحد زوج مترافق.')]},
+{h:'الماء: حمض أم قاعدة؟',go:'الماء مع HCl',next2:'الماء مع NH₃',
+ draw(s,t){const k=s===0?0:(s===1||s===2)?clamp((t-.3)/1.8):1;const first=s<2;
+  const left=first?'HCl':'NH₃',right='H₂O';
+  let o='';
+  if(s===0){o=ion(90,115,'؟',GRAY,32,18)+ion(270,115,'H₂O',BLUE,34,14)}
+  else if(first){o=ion(90,115,k>=1?'Cl⁻':left,TEAL,32,14)+ion(270,115,k>=1?'H₃O⁺':right,BLUE,34,14)+(k<1?ion(mix(124,234,k),115-Math.sin(Math.PI*k)*55,'H⁺',RED,14,12):'')+arrow(140,50,220,50,RED)+(k>=1?T(270,180,'الماء استقبل: قاعدة','a',15):'')}
+  else if(s===2){o=ion(90,115,k>=1?'NH₄⁺':left,VIO,34,14)+ion(270,115,k>=1?'OH⁻':right,BLUE,34,14)+(k<1?ion(mix(234,126,k),115-Math.sin(Math.PI*k)*55,'H⁺',RED,14,12):'')+arrow(220,50,140,50,RED)+(k>=1?T(270,180,'الماء منح: حمض','n',15):'')}
+  else{o=T(180,60,'HCl + H₂O → Cl⁻ + H₃O⁺','ink',15)+T(180,90,'هنا الماء قاعدة','a',15)+T(180,140,'NH₃ + H₂O ⇌ NH₄⁺ + OH⁻','ink',15)+T(180,170,'هنا الماء حمض','n',15)}
+  return o},
+ say:[p('جزيء الماء يستطيع أن يلتقي بمواد مختلفة.')+ask('هل يكون الماء دائمًا قاعدة؟ أو دائمًا حمضًا؟'),
+  p('مع HCl استقبل الماء البروتون، فكان قاعدة.'),
+  p('مع NH₃ أعطى الماء البروتون، فكان حمضًا.'),
+  key('الماء مادة مترددة (أمفوتيرية).')+p('دوره يتحدد حسب المادة التي يتفاعل معها.')]}
+],
+3:[
+{h:'من يعطي زوج الإلكترونات؟',go:'قرّب H⁺',
+ draw(s,t){const k=s===0?0:s===1?clamp(t/2.4):1;const x=mix(300,196,k);
+  let o=W('M130 115L92 82M130 115L84 128M130 115L118 168','ink',2.4)+ion(88,80,'H',GRAY)+ion(80,130,'H',GRAY)+ion(117,172,'H',GRAY);
+  if(k>=1)o+=W('M150 115H182',HOT,6);
+  o+=ion(130,115,'N',BLUE,24,17)+ion(x,115,k>=1?'H':'H⁺',RED,18,13);
+  if(k<1)o+=pairdots(mix(164,x-30,k),115);
+  if(s===1&&k<1)o+=arrow(178,80,x-8,90,HOT);
+  if(s===0)o+=T(182,90,'زوج حر','b',13)+T(300,150,'مكان فارغ','n',13);
+  if(s>=2)o+=T(145,40,'NH₄⁺','ink',18)+T(190,150,'رابطة تناسقية','b',13);
+  if(s===3)o+=T(100,215,'قاعدة: NH₃ منحت','a',14)+T(270,215,'حمض: H⁺ استقبل','n',14);
+  return o},
+ say:[p('على النيتروجين في NH₃ زوج إلكترونات غير مشارك، و H⁺ ليس معه إلكترونات.')+ask('من أين سيأتي إلكترونا الرابطة بينهما؟'),
+  p('يقترب H⁺ من الزوج الحر.'),
+  p('تكوّنت رابطة جديدة، وإلكتروناها كلاهما من النيتروجين.'),
+  key('قاعدة لويس تمنح زوجًا، وحمض لويس يستقبله.')+p('هذه الرابطة اسمها تناسقية.')]},
+{h:'حمض بلا هيدروجين!',go:'أضف الأمونيا',
+ draw(s,t){const k=s===0?0:s===1?clamp(t/2.4):1;
+  let o=cup(80,30,200,180,k>=1?'#b9c4f5':'#d6ecfb');
+  [[0,-1],[1,0],[0,1],[-1,0]].forEach(([dx,dy],i)=>{const d=mix(s?104:130,56,k),x=180+dx*d*(s?1:1.2),y=122+dy*d*(s?1:.85);
+    if(s===0&&i%2===0)return;
+    if(s>0){if(k>=1)o+=W(`M${180+dx*22} ${122+dy*22}L${x-dx*16} ${y-dy*16}`,HOT,5);else o+=pairdots(x-dx*24,y-dy*24)}
+    o+=ion(x,y,'NH₃',TEAL,18,11)});
+  o+=ion(180,122,'Cu²⁺',BLUE,23,13);
+  if(s>=2)o+=T(320,40,k>=1?'أزرق غامق':'','a',12)+T(180,226,'[Cu(NH₃)₄]²⁺','ink',15);
+  return o},
+ say:[p('محلول أزرق فاتح فيه أيونات النحاس Cu²⁺. لا يوجد أي هيدروجين في هذا الأيون.')+ask('هل يمكن أن يكون حمضًا؟'),
+  p('تقترب جزيئات الأمونيا، وكلٌّ منها يحمل زوجًا حرًا.'),
+  p('ارتبطت أربعة جزيئات بالأيون، وصار اللون أزرق غامقًا.'),
+  key('Cu²⁺ استقبل أزواج إلكترونات، فهو حمض لويس.')+p('مفهوم لويس أوسع: لا يشترط وجود بروتون.')]}
+],
+4:[
+{h:'هل في الماء النقي أيونات؟',go:'راقب الماء',
+ draw(s,t){let o=cup(20,20,320,175);const n=Math.floor(t/1.6),live=s===2||s===3?2:(s===1&&(t%1.6)<1.1?n%4:-1);
+  const pairs=[[1,2],[9,10],[12,13],[5,6]];
+  for(let i=0;i<18;i++){const x=55+(i%6)*50+wob(t,i,s?3:0),y=62+Math.floor(i/6)*52+wob(t,i+3,s?3:0);
+    const pr=live>=0?pairs[live]:null;
+    if(pr&&i===pr[0])o+=ion(x,y,'H₃O⁺',RED,21,11);
+    else if(pr&&i===pr[1])o+=ion(x,y,'OH⁻',BLUE,21,11);
+    else o+=ion(x,y,'H₂O','#9bb6c9',19,10)}
+  return o+T(180,218,s>=2?'[H₃O⁺] = [OH⁻] = 1×10⁻⁷ M':'','ink',15)},
+ say:[p('ماء نقي: لم نضف إليه شيئًا.')+ask('هل فيه أيونات؟'),
+  p('بين حين وآخر يعطي جزيء بروتونًا لجاره، فيظهر H₃O⁺ و OH⁻، ثم يرجعان.'),
+  p('الأيونات قليلة جدًا: نحو جزيء واحد من كل 555 مليونًا (الرسم مكبّر)، وعدد H₃O⁺ يساوي عدد OH⁻.'),
+  key('Kw = [H₃O⁺][OH⁻] = 1×10⁻¹⁴')+p('الماء النقي متعادل، و pH له 7 عند 25°C.')]},
+{h:'إذا زاد أحدهما، ماذا يحدث للآخر؟',go:'أضف حمضًا',next2:'أضف قاعدة',
+ draw(s,t){const k=clamp(t/1.8);const h=s===0?-7:s===1?mix(-7,-3,k):s===2?mix(-3,-11,k):-11;const oh=-14-h;
+  const bar=(x,e,c,name)=>{const H=(14+e)*11;return rect(x-30,180-H,60,H,c,'rx="5"')+T(x,198,name,'ink',13)+T(x,170-H,'10'+sup(Math.round(e)),c,17)};
+  return W('M30 181H330','ink',2)+bar(260,h,RED,'[H₃O⁺]')+bar(100,oh,BLUE,'[OH⁻]')+T(180,218,`pH = ${Math.round(-h)}`,'ink',16)+T(180,22,'الضرب دائمًا 10⁻¹⁴','mut',13)},
+ say:[p('عمودان: تركيز H₃O⁺ وتركيز OH⁻ في ماء نقي، وهما متساويان.')+ask('إذا أضفنا حمضًا، ماذا يحدث لـ OH⁻؟'),
+  p('ارتفع H₃O⁺ فانخفض OH⁻، ونزل pH إلى 3.'),
+  p('القاعدة تفعل العكس: يرتفع OH⁻ وينخفض H₃O⁺، وصار pH يساوي 11.'),
+  key('حاصل ضرب التركيزين ثابت.')+p('لذلك إذا عرفنا أحدهما حسبنا الآخر.')]}
+],
+5:[
+{h:'ماذا يبقى من جزيئات المادة القوية؟',go:'ضع HCl',next2:'ضع Ba(OH)₂',
+ draw(s,t){const base=s>=2,k=s===0?0:(s===1||s===2)?clamp(t/2.2):1;let o=cup(20,40,320,150);
+  if(!base){for(let i=0;i<6;i++){const x=70+(i%3)*110+wob(t,i),y=88+Math.floor(i/3)*62+wob(t,i+1);
+     o+=k<.5?rect(x-22,y-11,44,22,GRAY,'rx="11"')+T(x,y+5,'HCl','#ffffff',11):ion(x-22*(k-.3),y,'H⁺',RED)+ion(x+22*(k-.3),y+6,'Cl⁻',GRAY)}
+   o+=T(180,215,k<.5?'HCl : 6':'HCl : 0    H⁺ : 6    Cl⁻ : 6','ink',15)}
+  else{for(let i=0;i<3;i++){const x=70+i*110+wob(t,i),y=115+(i%2)*30;
+     o+=k<.5?rect(x-36,y-12,72,24,GRAY,'rx="12"')+T(x,y+5,'Ba(OH)₂','#ffffff',11):ion(x,y,'Ba²⁺',GRAY,17)+ion(x-26*k,y-34*k,'OH⁻',BLUE)+ion(x+26*k,y+34*k,'OH⁻',BLUE)}
+   o+=T(180,215,k<.5?'Ba(OH)₂ : 3':'Ba²⁺ : 3    OH⁻ : 6','ink',15)}
+  return o},
+ say:[p('سنضع حمضًا قويًا في الماء ونعدّ الجزيئات.')+ask('من 6 جزيئات HCl، كم يبقى دون تأين؟'),
+  p('لم يبقَ أي جزيء: كلها صارت أيونات.'),
+  p('Ba(OH)₂ قاعدة قوية أيضًا، وكل وحدة تعطي أيونَي OH⁻: ثلاث وحدات أعطت ستة.'),
+  key('القوي يتأين تأينًا تامًا.')+p('لذلك نحسب تركيز الأيونات من تركيز المادة مباشرة.')]},
+{h:'التخفيف يغيّر pH',go:'خفّف 10 مرات',next2:'خفّف 10 مرات أخرى',
+ draw(s,t){const n=s===0?100:s===1?Math.round(mix(100,10,t/1.8)):s===2?Math.round(mix(10,1,t/1.8)):1;
+  let o=cup(80,25,200,165);for(let i=0;i<n;i++){const c=(i*37)%100,x=94+(c%10)*19+wob(t,i,1.5),y=50+Math.floor(c/10)*14+wob(t,i+5,1.5);o+=dot(x,y,RED,4.5)}
+  const pH=n>=100?'1':n===10?'2':n===1?'3':'…';
+  return o+T(318,90,'H⁺','n',15)+dot(318,104,RED,5)+T(180,214,`pH = ${pH}`,'ink',18)+T(40,110,'الحجم نفسه','mut',11)},
+ say:[p('هذه عينة من محلول HCl تركيزه 0.1 M. كل نقطة تمثل كمية من H⁺.')+ask('إذا خففناه 10 مرات، كم يصير pH؟'),
+  p('في العينة نفسها بقيت 10 نقاط من 100، وصار pH يساوي 2.'),
+  p('خففناه مرة أخرى فبقيت نقطة واحدة، وصار pH يساوي 3.'),
+  key('كل تخفيف 10 مرات يرفع pH للحمض القوي بمقدار 1.')+p('هذا صحيح ما دام المحلول بعيدًا عن pH = 7.')]}
+],
+6:[
+{h:'المصباح يكشف قوة الحمض',go:'أغلق الدارة',
+ draw(s,t){const on=s>0,k=on?clamp(s===1?t/1.2:1):0;
+  const side=(x,name,b,ions)=>{let g=cup(x-60,100,120,100)+W(`M${x-34} 165V60H${x-16}M${x+34} 165V60H${x+16}`,'ink',2.4)+bulb(x,60,b*k)+rect(x-38,125,8,55,'#6b747a')+rect(x+30,125,8,55,'#6b747a');
+    for(let i=0;i<ions;i++){const plus=i%2===0,dx=(i*29)%50-25,yy=130+(i*17)%55;const move=on?((t*18+i*11)%30-15)*(plus?1:-1):0;g+=dot(x+dx+move,yy,plus?RED:GRAY,5)}
+    return g+T(x,220,name,'ink',14)};
+  return side(270,'HCl  0.1 M',1,18)+side(90,'CH₃COOH  0.1 M',.25,2)+T(180,18,'التركيز نفسه','mut',12)},
+ say:[p('دارتان: في كل كأس حمض بتركيز 0.1 M. التيار يمر في المحلول بواسطة الأيونات.')+ask('هل يضيء المصباحان بالشدة نفسها؟'),
+  p('أغلقنا الدارتين، والأيونات تتحرك بين القطبين.'),
+  p('مصباح HCl ساطع، ومصباح CH₃COOH خافت لأن أيوناته قليلة.'),
+  key('الحمض الضعيف يتأين جزئيًا.')+p('القوة ليست التركيز: التركيز هنا متساوٍ، والفرق في نسبة التأين.')]},
+{h:'هل يتوقف التأين؟',go:'ضع الحمض في الماء',
+ draw(s,t){let o=cup(15,25,330,170);const who=s===0?-1:Math.floor(t/1.4)%32;const live=s>0?(who*11)%32:-1;
+  for(let i=0;i<32;i++){const x=42+(i%8)*39+wob(t,i,s?2.5:0),y=58+Math.floor(i/4/2)*38+wob(t,i+2,s?2.5:0);
+    if(i===live)o+=ion(x-7,y-6,'H⁺',RED,11,10)+ion(x+9,y+7,'A⁻',VIO,11,10);else o+=ion(x,y,'HA',TEAL,15,11)}
+  return o+T(180,218,s?'HA ⇌ H⁺ + A⁻':'','ink',17)},
+ say:[p('جزيئات حمض ضعيف HA.')+ask('هل تتأين بعضها ثم يتوقف كل شيء؟'),
+  p('راقب: جزيء ينقسم ثم يعود، فينقسم غيره.'),
+  p('العدد المتأين قليل وثابت تقريبًا، لكن الجزيئات تتبادل الأدوار (الرسم مكبّر).'),
+  key('هذا اتزان حركي، وله ثابت Ka.')+eq('Ka = [H⁺][A⁻] / [HA]')+p('كلما كبر Ka زاد عدد المتأين.')]}
+],
+7:[
+{h:'هل كل ملح متعادل؟',go:'أضف الكاشف',
+ draw(s,t){const k=s===0?0:s===1?clamp((t-.8)/1.6):1;
+  const c=(x,name,color,ph)=>{let g=cup(x-48,80,96,105);if(k>0)g+=rect(x-46,92,92,91,color,`opacity="${k*.85}"`);if(s===1&&t<1)g+=dot(x,mix(30,92,t),'#3f7d4a',6);
+    return g+T(x,205,name,'ink',13)+(s>=2?T(x,66,ph,'ink',14):'')};
+  return c(62,'CH₃COONa','#2b8fa8','pH ≈ 9')+c(180,'NaCl','#43a047','pH = 7')+c(298,'NH₄Cl','#f0a030','pH ≈ 5')+(s>=2?T(62,40,'قاعدي','a',15)+T(180,40,'متعادل','t',15)+T(298,40,'حمضي','b',15):'')},
+ say:[p('ثلاثة أملاح أُذيبت في ماء نقي، والمحاليل كلها عديمة اللون.')+ask('هل يكون pH فيها كلها 7؟'),
+  p('نضيف قطرات من الكاشف العام، وهو يتلوّن حسب pH.'),
+  p('ثلاثة ألوان مختلفة: قاعدي ومتعادل وحمضي.'),
+  key('أيون الضعيف يتفاعل مع الماء.')+p('CH₃COO⁻ من حمض ضعيف فالمحلول قاعدي، و NH₄⁺ من قاعدة ضعيفة فالمحلول حمضي.')]},
+{h:'أيّ أيون يأخذ بروتونًا من الماء؟',go:'قرّب CN⁻ من الماء',next2:'وماذا عن Cl⁻؟',
+ draw(s,t){const k=s===0?0:(s===1||s===2)?clamp((t-.2)/2):1;let o='';
+  if(s<2){const m=clamp(k*2-1),x=mix(60,100,k*2);
+    o=ion(x,110,m>=1?'HCN':'CN⁻',VIO,34,14)+ion(260,110,m>=1?'OH⁻':'H₂O',BLUE,32,14)+ion(mix(226,x+38,m),110-Math.sin(Math.PI*m)*50,'H',RED,14,12)+(s===1&&m>=1?T(180,200,'ظهر OH⁻ فالمحلول قاعدي','a',15):'')}
+  else if(s===2){const x=mix(50,175,Math.sin(Math.PI*clamp(t/2.6)));o=ion(x,110,'Cl⁻',GRAY,30,14)+ion(260,110,'H₂O',BLUE,32,14)+ion(226,110,'H',RED,14,12)+(t>1.6?T(180,200,'لم يأخذ البروتون: لا تميه','mut',15):'')}
+  else o=T(180,80,'CN⁻ + H₂O ⇌ HCN + OH⁻','ink',16)+T(180,112,'من حمض ضعيف HCN: يتميه','a',14)+T(180,165,'Cl⁻ + H₂O → لا تفاعل','ink',16)+T(180,197,'من حمض قوي HCl: لا يتميه','mut',14);
+  return o},
+ say:[p('أيون CN⁻ يأتي من الحمض الضعيف HCN.')+ask('ماذا يحدث عندما يلتقي بالماء؟'),
+  p('أخذ CN⁻ بروتونًا من الماء، فصار HCN وبقي OH⁻.'),
+  p('أما Cl⁻ فيقترب ويبتعد دون أن يأخذ شيئًا، لأن HCl حمض قوي.'),
+  key('كلما كان الحمض أضعف، كان أيونه أحرص على البروتون.')+p('هذا هو تميه الملح.')]}
+],
+8:[
+{h:'ماذا يفعل الأيون المشترك؟',go:'أضف CH₃COONa',
+ draw(s,t){const k=s===0?0:s===1?clamp(t/2.6):1;let o=cup(15,20,330,160);const back=Math.round(k*3);
+  for(let i=0;i<12;i++){const x=46+(i%4)*64,y=54+Math.floor(i/4)*52;
+    if(i%3===0&&i/3>=back)o+=ion(x-8+wob(t,i,3),y-6,'H₃O⁺',RED,14,9)+ion(x+16+wob(t,i+1,3),y+14,'Ac⁻',VIO,13,10);else o+=ion(x+wob(t,i,2),y+wob(t,i+1,2),'HAc',TEAL,18,11)}
+  if(s>0)for(let i=0;i<6;i++){const y=mix(5,60+(i%3)*45,k*1.6-i*.08);o+=ion(300+(i%2)*26,y,'Ac⁻',VIO,13,10)}
+  const pH=(2.87+k*(4.74-2.87)).toFixed(2);
+  return o+T(180,206,`pH = ${pH}`,'ink',18)+T(180,226,'HAc = CH₃COOH  ،  Ac⁻ = CH₃COO⁻','mut',11)},
+ say:[p('محلول CH₃COOH تركيزه 0.1 M في حالة اتزان، وفيه قليل من H₃O⁺ (الرسم مكبّر).')+ask('سنضيف ملحه CH₃COONa. هل يزيد التأين أم يقل؟'),
+  p('دخلت أيونات CH₃COO⁻، فاتحد جزء منها مع H₃O⁺ وعاد جزيئات حمض.'),
+  p('قلّ H₃O⁺ فارتفع pH من 2.87 إلى 4.74.'),
+  key('الأيون المشترك يقلل تأين الضعيف.')+p('هذا تطبيق لمبدأ لوتشاتلييه.')]},
+{h:'من يقاوم تغيّر pH؟',go:'أضف قليلًا من HCl',next2:'كأسان جديدتان: أضف NaOH',
+ draw(s,t){const k=(s===1||s===2)?clamp((t-.5)/1.5):s===3?1:0;
+  const w=s<2?7-5*k:s===2?7+5*k:12,b=s<2?4.74-.02*k:s===2?4.74+.02*k:4.76;
+  const color=v=>v<3.5?'#f08a6c':v<6?'#f6c56b':v<8?'#a9d9a0':'#8fb4e8';
+  const c=(x,name,v)=>cup(x-62,70,124,110,color(v))+T(x,200,name,'ink',14)+T(x,132,`pH = ${v.toFixed(2)}`,'ink',17);
+  let o=c(270,'ماء نقي',w)+c(90,'محلول منظم',b);
+  if((s===1||s===2)&&t<.7)o+=dot(270,mix(20,80,t/.6),s===1?RED:BLUE,7)+dot(90,mix(20,80,t/.6),s===1?RED:BLUE,7);
+  if(s===3)o+=T(180,30,'ماء: تغير 5 وحدات','n',14)+T(180,52,'المنظم: تغير 0.02 فقط','t',14);
+  return o},
+ say:[p('ماء نقي، ومحلول منظم من CH₃COOH و CH₃COONa بتركيز 0.5 M لكلٍّ.')+ask('سنضيف 0.01 mol من HCl لكل لتر في الكأسين. أيّهما يتغير أكثر؟'),
+  p('الماء هبط من 7 إلى 2، والمنظم من 4.74 إلى 4.72 فقط.'),
+  p('ومع 0.01 mol من NaOH: الماء قفز إلى 12، والمنظم إلى 4.76 فقط.'),
+  key('المنظم يقاوم التغير.')+p('CH₃COO⁻ يمتص الحمض المضاف، و CH₃COOH يمتص القاعدة المضافة.')]}
+],
+9:[
+{h:'كيف نعرف تركيز حمض مجهول؟',go:'افتح السحاحة',next2:'أضف آخر قطرة',
+ draw(s,t){const v=s===0?0:s===1?mix(0,29.9,t/5):30;const pink=v>=30;
+  let o=W('M168 10V120L176 134H184L192 120V10','ink',2.4)+rect(170,14+v*3,20,106-v*3,'#bfe0f4');
+  const fill=pink?'#f59ac2':WATER;
+  o+=`<path d="M165 140V160L120 215H240L195 160V140Z" fill="${fill}" stroke="var(--ink)" stroke-width="2.4"/>`;
+  if((s===1&&t<5)||(s===2&&t<.6))o+=dot(180,136+((t*90)%50),BLUE,4);
+  if(s===1&&t<5&&v>24&&(t*3%1)<.35)o+=dot(180,180,'#f59ac2',13,'opacity=".7"');
+  return o+T(290,60,'NaOH','a',15)+T(290,80,'0.1 M','a',14)+T(290,190,'HCl مجهول','n',13)+T(290,210,'25 mL','n',14)+T(70,60,'المضاف','mut',12)+T(70,86,`${v.toFixed(1)} mL`,'ink',18)+T(70,190,pink?'لون زهري':'عديم اللون',pink?'n':'mut',14)},
+ say:[p('في الدورق 25 mL من HCl مجهول التركيز ومعه كاشف الفينولفثالين. وفي السحاحة NaOH معلوم.')+ask('كيف نعرف اللحظة التي نتوقف فيها؟'),
+  p('نضيف NaOH تدريجيًا. يظهر اللون الزهري ثم يختفي لأن الحمض ما زال أكثر.'),
+  p('عند 30.0 mL ثبت لون زهري فاتح: اكتمل التعادل.'),
+  key('مولات الحمض = مولات القاعدة.')+eq('Mₐ = 0.1 × 30 ÷ 25 = 0.12 M')+p('وهكذا عرفنا التركيز المجهول.')]},
+{h:'هل pH عند التعادل 7 دائمًا؟',go:'ارسم الحمض القوي',next2:'ارسم الحمض الضعيف',
+ draw(s,t){const X=v=>50+v*5.6,Y=h=>200-h*13;
+  let o=W('M50 15V200H340','ink',2)+T(70,16,'pH','ink',13)+T(330,222,'حجم NaOH','mut',11);
+  [0,7,14].forEach(h=>o+=T(36,Y(h)+4,h,'mut',11));o+=W(`M50 ${Y(7)}H340`,'mut',1,'stroke-dasharray="4 4"');
+  const curve=(ka,c,upto)=>{let d='';for(let v=0;v<=upto;v+=v>23&&v<27?.1:1)d+=(d?'L':'M')+X(v).toFixed(1)+' '+Y(phAt(v,ka)).toFixed(1);return W(d,c,3)};
+  const a=s===0?0:s===1?mix(0,50,t/2.5):50,b=s<2?0:s===2?mix(0,50,t/2.5):50;
+  if(a)o+=curve(0,RED,a);if(b)o+=curve(1.8e-5,VIO,b);
+  if(s>=1&&a>=25)o+=dot(X(25),Y(7),RED,6)+T(X(25)+46,Y(7)+18,'قوي: 7','n',13);
+  if(s>=2&&b>=25)o+=dot(X(25),Y(phAt(25,1.8e-5)),VIO,6)+T(X(25)-52,Y(8.7)-8,'ضعيف: 8.7','#7751b5',13);
+  return o},
+ say:[p('نعاير 25 mL من حمض تركيزه 0.1 M بمحلول NaOH تركيزه 0.1 M، ونرسم pH.')+ask('هل تقع نقطة التعادل عند pH = 7 في كل الحالات؟'),
+  p('مع HCl: يبقى pH منخفضًا ثم يقفز فجأة، ونقطة التعادل عند 7.'),
+  p('مع CH₃COOH: تبدأ pH أعلى، ونقطة التعادل فوق 7.'),
+  key('pH عند التعادل يتبع الملح الناتج.')+p('الملح CH₃COONa يتميه ويعطي OH⁻. لذلك نختار كاشفًا يتغير لونه قرب هذه القيمة.')]}
+]
+};
+const sup=n=>String(n).split('').map(c=>c==='-'?'⁻':'⁰¹²³⁴⁵⁶⁷⁸⁹'[+c]).join('');
+
+/* ---------- التشغيل ---------- */
+let lesson=1,i=0,st=0,t0=0,raf=0,visible=true,last=0;
+const NEXT=['','ماذا حدث؟','لماذا؟'];
+const list=()=>LABS[lesson];
+function draw(now){const e=list()[i];$('v').innerHTML=e.draw(st,Math.max(0,(now-t0)/1000))}
+function loopAnim(now){raf=0;if(!visible)return;if(now-last>33){last=now;draw(now)}if(st>0)raf=requestAnimationFrame(loopAnim)}
+function run(){cancelAnimationFrame(raf);raf=0;draw(performance.now());if(st>0)raf=requestAnimationFrame(loopAnim)}
+function show(){
+ const e=list()[i];t0=performance.now();
+ $('h').textContent=`التجربة ${i+1}: ${e.h}`;$('v').setAttribute('aria-label',e.h);
+ $('say').innerHTML=e.say[st];
+ [...$('pick').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ [...$('tabs').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===st));
+ const lastOne=i===list().length-1;
+ $('next').textContent=st===0?e.go:st===1?(e.next2||NEXT[1]):st===2?NEXT[2]:lastOne?'أعد من البداية':'التجربة التالية';
+ $('prev').disabled=i===0&&st===0;
+ run();
+}
+function start(){
+ lesson=Number(location.hash.slice(1))||1;if(!LABS[lesson])lesson=1;i=0;st=0;
+ $('pick').innerHTML=list().map((e,j)=>`<button type="button">تجربة ${j+1}</button>`).join('');
+ [...$('pick').children].forEach((b,j)=>b.onclick=()=>{i=j;st=0;show()});
+ show();
+}
+[...$('tabs').children].forEach(b=>b.onclick=()=>{st=Number(b.dataset.s);show()});
+$('next').onclick=()=>{if(st<3)st++;else{i=(i+1)%list().length;st=0}show()};
+$('prev').onclick=()=>{if(st>0)st--;else if(i>0){i--;st=3}show()};
+addEventListener('hashchange',start);
+if('IntersectionObserver'in window)new IntersectionObserver(es=>{visible=es[es.length-1].isIntersecting;if(visible)run()}).observe($('v'));
+start();
+})();
+if(window.parent!==window){
+ document.body.style.padding='2px';document.body.style.background='transparent';
+ const box=document.querySelector('main'),send=()=>parent.postMessage({samedLab:true,height:Math.ceil(box.getBoundingClientRect().height)+8},'*');
+ new ResizeObserver(send).observe(box);addEventListener('load',send);
+}
+</script>
+</body>
+</html>

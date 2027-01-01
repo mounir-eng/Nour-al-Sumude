@@ -1,8 +1,8 @@
 (()=>{
 'use strict';
 const C=window.REVIEW_COURSE,app=document.getElementById('reviewApp');
-const MOMENTUM='physics12-review-momentum',ELECTRIC='physics12-review-electric',CHEM='chemistry12-review-unit1';
-const DIRECT=C.id===MOMENTUM||C.id===ELECTRIC||C.id===CHEM;
+const MOMENTUM='physics12-review-momentum',ELECTRIC='physics12-review-electric',CHEM='chemistry12-review-unit1',ACIDS='chemistry12-review-acids';
+const DIRECT=C.id===MOMENTUM||C.id===ELECTRIC||C.id===CHEM||C.id===ACIDS;
 if(!C||!app){if(app)app.textContent='تعذر تحميل محتوى المراجعة.';return}
 app.classList.remove('rv-loading');
 const STAGE=DIRECT?'فهم الدرس':'مراجعة الوحدة';
@@ -61,7 +61,7 @@ function labHtml(id){
  if(C.id===MOMENTUM&&LAB[id])frames=LAB[id].map(n=>[`activity-momentum-${n}.html`,LAB_NAMES[n-1]]);
  const at=C.lessons.findIndex(l=>l.id===id);
  if(C.id===ELECTRIC&&at>=0)frames=[[`electric-lab.html#${at+1}`,C.lessons[at].title]];
- if(C.id===CHEM&&at>=0)frames=[[`chemistry-lab.html#${at+1}`,C.lessons[at].title]];
+ if((C.id===CHEM||C.id===ACIDS)&&at>=0)frames=[[`chemistry-lab.html#${at+1}`,C.lessons[at].title]];
  if(!frames.length)return '';
  return '<section class="rv-card rv-lab" data-lesson="'+id+'"><h3>🧪 '+(C.id===MOMENTUM?'التجربة':'التجارب')+'</h3>'+frames.map(f=>`<iframe class="rv-lab-frame" title="${esc(f[1])}" src="${f[0]}"></iframe>`).join('')+'</section>';
 }
