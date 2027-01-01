@@ -7,8 +7,8 @@ CHAPTER = {
     "hub_page": "curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/physics-review.html",
     "title_fr": "Courant électrique et circuits continus",
     "title_ar": "الكهرباء المتحركة",
-    "summary_ar": "فهم الدرس مع التجارب، ثم التدريب؛ تمارين الكتاب قيد الإعداد، ومراجعة الأساسيات اختيارية.",
-    "summary_fr": "Révision puis entraînement ; exercices du manuel à venir, prérequis optionnels.",
+    "summary_ar": "فهم الدرس مع التجارب، ثم تمارين الكتاب، ثم التدريب؛ ومراجعة الأساسيات اختيارية.",
+    "summary_fr": "Révision, exercices du manuel puis entraînement ; prérequis optionnels.",
     "sections": [
         {
             "key": "physics12-foundation-electric",
@@ -36,7 +36,7 @@ CHAPTER = {
             "icon": "📘",
             "title_ar": "تمارين الكتاب",
             "title_fr": "Exercices du manuel",
-            "total": 0,
+            "total": 13,
             "optional": False,
             "href": "curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/physics-textbook.html"
         },
