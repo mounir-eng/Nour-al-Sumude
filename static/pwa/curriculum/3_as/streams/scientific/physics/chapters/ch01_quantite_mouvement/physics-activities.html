@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#245e65">
+<title>تجارب تفاعلية — الزخم الخطي والدفع</title>
+<link rel="icon" href="../../../../../../../icon-192.png">
+<style>
+:root{--bg:#f4f7f9;--card:#fff;--ink:#12212e;--line:#d5dee5;--a:#0b6fa4;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0f171e;--card:#18232d;--ink:#e8eef3;--line:#2c3c49;--a:#5bb8e8}}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,"Segoe UI",Tahoma,sans-serif}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;max-width:640px;width:100%;margin:auto}
+h1{font-size:1rem;margin:0}
+a,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;cursor:pointer;text-decoration:none}
+a{padding:6px 12px;white-space:nowrap}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:0 8px;max-width:640px;width:100%;margin:0 auto}
+button{min-height:40px;padding:2px 4px;font-size:.82rem;line-height:1.3}
+button[aria-current=page]{border:2px solid var(--a);font-weight:700}
+#box{flex:1;min-height:0}
+iframe{display:block;width:100%;height:100%;border:0}
+</style>
+</head>
+<body>
+<header><h1>تجارب تفاعلية: الزخم والدفع</h1><a href="physics-hub.html">مسار الفيزياء</a></header>
+<nav id="nav" aria-label="اختر الدرس"></nav>
+<div id="box"></div>
+<script>
+const LESSONS=['الزخم الخطي','الدفع','نظرية الدفع والزخم','حفظ الزخم','التصادم','أنواع التصادمات'];
+const nav=document.getElementById('nav'),box=document.getElementById('box');
+function open(){
+  const n=Math.min(LESSONS.length,Math.max(1,parseInt(location.hash.slice(1),10)||1));
+  [...nav.children].forEach((b,i)=>i===n-1?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
+  /* إطار جديد في كل مرة حتى لا يمتلئ سجل زر الرجوع */
+  const f=document.createElement('iframe');
+  f.title=LESSONS[n-1];f.src='activity-momentum-'+n+'.html';
+  box.replaceChildren(f);
+}
+LESSONS.forEach((t,i)=>{
+  const b=document.createElement('button');
+  b.type='button';b.textContent=(i+1)+'. '+t;
+  b.onclick=()=>{history.replaceState(null,'','#'+(i+1));open();};
+  nav.append(b);
+});
+addEventListener('hashchange',open);
+open();
+</script>
+</body>
+</html>
