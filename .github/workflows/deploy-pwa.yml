@@ -1,30 +1,81 @@
 name: Deploy Nour Al-Sumude PWA to GitHub Pages
-
+ 
 on:
   push:
     branches:
       - asatida
   workflow_dispatch:
-
+ 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
-
+ 
 concurrency:
   group: "pages"
   cancel-in-progress: false
-
+ 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
+ 
+      # ملفات رُفعت بالخطأ إلى الصفحة الرئيسية: ننقلها إلى مجلداتها مرة واحدة
+      # لا يُنقل الملف إلا إذا كانت بصمته مطابقة تمامًا للنسخة المطلوبة
+      - name: Move misplaced uploads into their folders
+        run: |
+          moved=0
+          while read -r sha target; do
+            file="${target##*/}"
+            if [ -f "$file" ] && [ "$(git hash-object "$file")" = "$sha" ]; then
+              mkdir -p "$(dirname "$target")"
+              git mv -f "$file" "$target"
+              moved=$((moved+1))
+            fi
+          done <<'LIST'
+          f31f2361b4b1ad05f7d43bf8cbb5530f01015264 curriculum/3_as/streams/scientific/chemistry/chapters/ch01_structure_electronique.py
+          fcb9153b1b65a7b1c052f7fddb0ee547aa5951a8 curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique.py
+          25b67936035bcd084b443531ed5f20af01dbd56b static/pwa/app.js
+          8ed49fe08f8f0186ed7be3d5a3bf7a3c0ab0b39e static/pwa/curriculum/3_as/streams/scientific/chemistry/chapters/ch01_structure_electronique/chemistry-hub.html
+          0d0eb18b311b42a603eaf9c933d7e073683d645e static/pwa/curriculum/3_as/streams/scientific/chemistry/chapters/ch01_structure_electronique/chemistry-lab.html
+          0888c1cbad6e34de1cc4fba122d73d7b3ced775e static/pwa/curriculum/3_as/streams/scientific/chemistry/chapters/ch01_structure_electronique/chemistry-textbook.html
+          1ac79be958c9687426d95786bd7e69a067e30491 static/pwa/curriculum/3_as/streams/scientific/chemistry/chapters/ch01_structure_electronique/chemistry-unit.html
+          cd10364cfb47d901e8986bd994ef0b1d2acc3958 static/pwa/curriculum/3_as/streams/scientific/chemistry/chapters/ch01_structure_electronique/unit-chemistry-data.js
+          00d923cf5f6108b3fe651e21b5266aa52024983c static/pwa/curriculum/3_as/streams/scientific/chemistry/chapters/ch01_structure_electronique/unit-chemistry-foundation-data.js
+          6d036cc5bf4881da9dff8555ef20c88304b529b4 static/pwa/curriculum/3_as/streams/scientific/chemistry/chapters/ch01_structure_electronique/unit-chemistry-review-data.js
+          23833878e5aa75d8f794008a228394ba2f32df5c static/pwa/curriculum/3_as/streams/scientific/chemistry/chapters/ch01_structure_electronique/unit-chemistry-textbook-data.js
+          7a2a7ff1302a60b5364858e633450b9bb24667a0 static/pwa/curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/electric-lab.html
+          42979fdf0f2cc39dc8aa1a5ef8d20971382cb2a0 static/pwa/curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/physics-foundation.html
+          ecfb19df4e9c638c791c0842d301123c0819e2dc static/pwa/curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/physics-hub.html
+          c5f1a880158ffac9f509e1eac70d277016b46d45 static/pwa/curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/physics-review.html
+          829842c8c22bd028726c0d8851129d6c6180000f static/pwa/curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/physics-textbook.html
+          67cc3907ec86c748df49872e9624df30fda34385 static/pwa/curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/unit-electric-data.js
+          8b78ae58a87344eb70fb81aa200234331b175fd0 static/pwa/curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/unit-physics-foundation-data.js
+          56c2fbb8642ab0e2fbc585250ee2e60724266302 static/pwa/curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/unit-physics-review-data.js
+          1e44948149ec0553026e558d5038f6d482cd5bb0 static/pwa/curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/unit-physics-textbook-data.js
+          cc2ed4c5f290ab9611aade2720e836773a887b98 static/pwa/curriculum/3_as/streams/scientific/physics/chapters/ch02_courant_electrique/unit.html
+          90af70384d12208c756521dccd0c4d8ad12893d4 static/pwa/foundation.js
+          24722c316fb9842c3a03e6d5348b7a2dd45919bd static/pwa/review.css
+          498b719fb0ed830c40926e0350bc104ace6f2c8b static/pwa/review.js
+          405c08a4bce4bcbbd86be899accf2286b6c077ed static/pwa/service-worker.js
+          198eabfa1ab0126c5af2034b0bc3d48af91ab0de static/pwa/solve.css
+          360ba050698832b387c67f6fe154844efd5db30b static/pwa/solve.js
+          aac0a2577a09883c69ea56a35f76c20e32e30cdf unit_packs/OFFLINE_PACKS_V18_SHA256.txt
+          ecaf99c953163c6c847383e838c433701250a1ae unit_packs/chemistry12_unit1_complete_offline.zip
+          LIST
+          echo "moved $moved files"
+          if [ "$moved" -gt 0 ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Move uploaded files into their folders"
+            git push origin "HEAD:${GITHUB_REF_NAME:-asatida}"
+          fi
+ 
       - name: Build curriculum catalog
         run: python3 tools/build_catalog.py
-
+ 
       - name: Prepare static PWA bundle
         run: |
           mkdir -p _site
@@ -35,12 +86,12 @@ jobs:
           fi
           touch _site/.nojekyll
           ls -la _site
-
+ 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./_site
-
+ 
   deploy:
     environment:
       name: github-pages
@@ -53,3 +104,4 @@ jobs:
         uses: actions/deploy-pages@v4
   
           
+ 
