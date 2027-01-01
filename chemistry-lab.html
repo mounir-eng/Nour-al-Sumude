@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>تجارب بنية الذرة</title>
+<link rel="stylesheet" href="../../../../../../../fonts.css">
+<style>
+:root{--bg:#f4f7f9;--card:#fff;--ink:#12212e;--mut:#5b6b79;--line:#d5dee5;--a:#0b6fa4;--b:#b45309;--t:#1f7a4d;--n:#c0392b;--glow:#ffc400}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 Tajawal,system-ui,Tahoma,sans-serif;padding:8px}
+main{max-width:640px;margin:auto;display:flex;flex-direction:column;gap:6px}
+section{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+h1{font-size:1.05rem;margin:6px 0 2px}
+svg{width:100%;height:auto;max-height:300px;display:block;direction:ltr}
+button{font:inherit;color:inherit;min-height:44px;padding:2px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer}
+button[aria-pressed=true]{border:2px solid var(--a);font-weight:700}
+.pick,.tabs{display:flex;gap:4px}.pick button,.tabs button{flex:1;min-height:38px;padding:0 4px;font-size:.88rem}
+.tabs{border-top:1px solid var(--line);padding-top:6px}
+#say{min-height:6em;margin-top:6px}#say p{margin:0 0 6px}#say b{font-weight:700}
+#say p.key{font-weight:700;border-inline-start:4px solid var(--a);padding-inline-start:8px}
+#say p.eq{text-align:center;font-weight:700}
+.nav{display:grid;grid-template-columns:1fr 2fr;gap:8px}
+#next{background:var(--a);border-color:var(--a);color:#fff;font-weight:700}
+button:disabled{opacity:.4}bdi{white-space:nowrap}
+</style>
+</head>
+<body>
+<main>
+<section>
+<div class="pick" id="pick"></div>
+<h1 id="h"></h1>
+<svg id="v" viewBox="0 0 360 230" role="img"></svg>
+<div class="tabs" id="tabs"><button type="button" data-s="0">قبل</button><button type="button" data-s="1">أثناء</button><button type="button" data-s="2">بعد</button><button type="button" data-s="3">الاستنتاج</button></div>
+<div id="say" aria-live="polite"></div>
+</section>
+<div class="nav"><button type="button" id="prev">السابق</button><button type="button" id="next"></button></div>
+</main>
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+/* ---------- نصوص ---------- */
+const B=x=>`<bdi dir="ltr">${x}</bdi>`,p=x=>`<p>${x}</p>`,key=x=>`<p class="key">${x}</p>`,eq=x=>`<p class="eq">${B(x)}</p>`,ask=x=>p('<b>توقّع:</b> '+x);
+
+/* ---------- أدوات رسم ---------- */
+const AR=/[\u0600-\u06FF]/;
+/* في النص العربي: نعزل الأرقام والرموز حتى لا ينقلب ترتيبها، و start/end تعني يمين/يسار النقطة كما في الرسم */
+const LATIN=/[A-Za-zλνℓ0-9×−+↑↓](?:[A-Za-zλνℓ0-9₀-₉⁰¹²³⁴-⁹⁻ .=×÷\/·−+↑↓-]*[A-Za-zλνℓ0-9₀-₉⁰¹²³⁴-⁹+↑↓])?/g;
+const T=(x,y,s,c='ink',z=13,a='middle')=>{s=String(s);const ar=AR.test(s);if(ar){s=s.replace(LATIN,'\u2066$&\u2069');a={start:'end',end:'start'}[a]||a}
+ return `<text x="${x}" y="${y}" fill="${c[0]==='#'?c:'var(--'+c+')'}" font-size="${z}" font-weight="700" text-anchor="${a}"${ar?' direction="rtl"':''}>${s}</text>`};
+const col=c=>c[0]==='#'?c:`var(--${c})`;
+const W=(d,c='ink',w=2.4,extra='')=>`<path d="${d}" fill="none" stroke="${col(c)}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`;
+const dot=(x,y,c='a',r=5,extra='')=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${col(c)}" ${extra}/>`;
+const rect=(x,y,w,h,c,extra='')=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${col(c)}" ${extra}/>`;
+const clamp=v=>Math.max(0,Math.min(1,v));
+const mix=(a,b,k)=>a+(b-a)*clamp(k);
+/* خانة فلك فيها أسهم */
+const box=(x,y,ar,c='ink',w=34)=>`<rect x="${x}" y="${y}" width="${w}" height="34" rx="5" fill="var(--card)" stroke="${col(c)}" stroke-width="2.2"/>`+(ar.includes('↑')?T(x+(ar.includes('↓')?w*.33:w/2),y+25,'↑','a',21):'')+(ar.includes('↓')?T(x+w*.67,y+25,'↓','b',21):'');
+const e=(x,y)=>dot(x,y,'a',8)+T(x,y+4,'−','#ffffff',13);
+const wave=(x0,x1,y,amp,len,shift,c,w=3)=>{let d='';for(let x=x0;x<=x1;x+=3)d+=(d?'L':'M')+x+' '+(y-amp*Math.sin(2*Math.PI*(x-shift)/len)).toFixed(1);return W(d,c,w)};
+const photon=(x,y,c,len=16)=>wave(x-22,x+10,y,6,len,x,c,3)+W(`M${x+8} ${y-6}l9 6-9 6`,c,2.6);
+
+/* مدارات الهيدروجين */
+function levels(list){return list.map(([y,name,val,lx])=>W(`M60 ${y}H300`,'mut',2)+T(lx||48,y+4,name,'ink',12,'end')+(val?T(310,y+4,val,'mut',11,'start'):'')).join('')}
+
+/* ---------- التجارب ---------- */
+const LABS={
+1:[
+{h:'موجة طويلة وموجة قصيرة',go:'أطلق الموجتين',
+ draw(s,t){const on=s>0,v=90,k=s===0?0:s===1?Math.min(t,3):3;
+  const row=(y,len,name,c,rate)=>T(20,y-34,name,c,14,'start')+(on?wave(20,300,y,20,len,t*v,c):W(`M20 ${y}H300`,'line',3))+T(334,y+8,on?Math.floor(k*rate+1e-6):0,c,24);
+  return W('M300 30V200','n',2,'stroke-dasharray="5 4"')+row(70,135,'أحمر: موجة طويلة','#d32f2f',2/3)+row(160,67.5,'بنفسجي: موجة قصيرة','#7b1fa2',4/3)+T(334,26,'العدد','mut',12)+T(160,218,`الزمن: ${Math.floor(k+1e-6)} s`,'ink',14)},
+ say:[p('موجتا ضوء تسيران بالسرعة نفسها، ونعدّ كم موجة تعبر الخط الأحمر.')+ask('أيّ اللونين تعبر منه موجات أكثر؟'),
+  p('الموجتان تتحركان معًا، والعدّاد يعدّ.'),
+  p('في المدة نفسها عبرت '+B('2')+' من الأحمر و '+B('4')+' من البنفسجي. (الرسم مبطّأ جدًا)'),
+  key('موجة أقصر تعني ترددًا أكبر.')+eq('ν = c / λ')+p('لأن السرعة واحدة، فإذا قصرت الموجة مرّ منها عدد أكبر.')]},
+{h:'ماذا في الضوء الأبيض؟',go:'أدخل الضوء في الموشور',
+ draw(s,t){const k=s===0?0:s===1?t/1.6:1,cols=['#d32f2f','#ef6c00','#fbc02d','#388e3c','#0288d1','#303f9f','#7b1fa2'];
+  let o=W('M15 130L128 113','#9aa5ad',9)+`<path d="M160 50L215 175H105Z" fill="#dbeefb" stroke="var(--ink)" stroke-width="2.4" opacity=".85"/>`+W('M128 113L188 113','#9aa5ad',5)+T(45,148,'ضوء أبيض','ink',13)+T(160,198,'موشور','mut',12)+rect(322,35,10,170,'line');
+  if(s>0)cols.forEach((c,i)=>{const y=55+i*21;o+=W(`M188 113L${mix(188,320,k)} ${mix(113,y,k)}`,c,5)});
+  if(s>=2)cols.forEach((c,i)=>o+=rect(332,45+i*21,22,21,c));return o},
+ say:[p('نوجّه ضوءًا أبيض إلى قطعة زجاج مثلثة.')+ask('هل يخرج أبيض كما دخل؟'),
+  p('الزجاج يكسر كل لون بمقدار مختلف، فتنفصل الألوان.'),
+  p('على الشاشة ألوان متتابعة من الأحمر إلى البنفسجي دون فراغ بينها.'),
+  key('هذا طيف متصل.')+p('الضوء الأبيض خليط من ألوان كثيرة، لكل لون تردد.')]}
+],
+2:[
+{h:'ضوء أقوى أم لون آخر؟',go:'زد شدة الضوء الأحمر',next2:'غيّر اللون إلى بنفسجي',
+ draw(s,t){const many=s===1,violet=s===2,c=violet?'#7b1fa2':'#d32f2f';
+  let o=rect(14,62,34,56,'ink','rx="8"')+T(31,138,'مصباح','mut',12)+rect(322,40,14,100,'line','rx="3"');
+  const rows=many?[50,70,90,110,130]:[90];
+  rows.forEach((y,j)=>{for(let i=0;i<3;i++){const x=70+((s>0?t*70:0)+i*85+j*31)%250;o+=photon(x,y,s===3?'#d32f2f':c,violet?9:20)}});
+  const bar=(y,name,v,c2,show)=>T(340,y+13,name,c2,12,'end')+rect(40,y,230,16,'bg','rx="4" stroke="var(--line)"')+(show?rect(40,y,v*40,16,c2,'rx="4"')+T(44+v*40,y+13,v,'ink',12,'start'):'');
+  o+=T(180,165,'طاقة الفوتون الواحد (×10⁻¹⁹ J)','ink',12)+bar(176,'أحمر',2.85,'#d32f2f',true)+bar(202,'بنفسجي',4.97,'#7b1fa2',s>=2);return o},
+ say:[p('المصباح الأحمر يرسل حزم طاقة صغيرة اسمها فوتونات.')+ask('إذا جعلنا الضوء أقوى، هل تزيد طاقة كل فوتون؟'),
+  p('صار عدد الفوتونات أكبر، لكن طاقة الواحد لم تتغير: '+B('2.85')+'.'),
+  p('غيّرنا اللون إلى البنفسجي، فصارت طاقة الفوتون الواحد أكبر: '+B('4.97')+'.'),
+  key('طاقة الفوتون تتبع لونه، لا شدة الضوء.')+eq('E = h ν')+p('التردد الأكبر يعني طاقة أكبر.')]}
+],
+3:[
+{h:'هل يقبل الإلكترون أي طاقة؟',go:'أرسل طاقة 10',next2:'أرسل طاقة 16.4',
+ draw(s,t){let o=levels([[195,'n = 1','−21.8'],[100,'n = 2','−5.4'],[65,'n = 3','−2.4'],[46,'n = 4','−1.4']])+T(330,222,'(×10⁻¹⁹ J)','mut',11);
+  let y=195;
+  if(s===1){const x=mix(20,345,t/2.2);o+=photon(x,150,'b')+T(180,142,'طاقة 10','b',13)}
+  if(s===2){const k=t/1.2;if(k<1){o+=photon(mix(20,170,k),195,'n',11)+T(110,178,'طاقة 16.4','n',13)}else y=mix(195,100,(t-1.2)/.6)}
+  if(s===3){y=100;o+=W('M135 188V108','t',2.6)+W('M129 116l6-9 6 9','t',2.6)+T(128,152,'16.4','t',14,'end')}
+  return o+e(180,y-9)},
+ say:[p('الإلكترون في المدار الأول. المسافة إلى المدار الثاني تساوي '+B('16.4 × 10⁻¹⁹ J')+'.')+ask('إذا أرسلنا له '+B('10')+' فقط، هل يصعد قليلًا؟'),
+  p('لم يحدث شيء: مرّت الطاقة، وبقي الإلكترون في مكانه. لا يوجد مكان بين المدارين.'),
+  p('أرسلنا '+B('16.4')+' بالضبط، فامتصها وقفز إلى المدار الثاني.'),
+  key('الإلكترون يمتص مقدارًا محددًا فقط.')+p('يساوي الفرق بين مدارين، مثل الصعود على درجة كاملة.')]},
+{h:'هل المدارات متباعدة بالتساوي؟',go:'قِس الفرق الأول',next2:'قِس الباقي',
+ draw(s,t){const Y=E=>20-E*8.4;
+  let o=W(`M60 ${Y(0)}H300`,'mut',1.4,'stroke-dasharray="4 4"')+T(48,Y(0)+1,'∞','ink',13,'end')+levels([[Y(-21.8),'n = 1'],[Y(-5.45),'n = 2'],[Y(-2.42),'n = 3'],[Y(-1.36),'','']])+T(348,Y(-1.36)+1,'n = 4','ink',11,'end');
+  const gap=(x,a,b,v,lx,ly)=>W(`M${x} ${Y(a)-2}V${Y(b)+2}`,'b',3)+T(lx,ly,v,'b',14,'start');
+  if(s>=1)o+=gap(110,-21.8,-5.45,'16.4',118,Y(-13));
+  if(s>=2)o+=gap(190,-5.45,-2.42,'3.0',198,Y(-3.9)+4)+gap(255,-2.42,-1.36,'1.1',263,Y(-1.9)+5);
+  return o+T(180,226,'الفروق بوحدة ×10⁻¹⁹ J','mut',11)},
+ say:[p('هذه مدارات الهيدروجين مرسومة حسب طاقتها الحقيقية.')+ask('هل الفرق بين '+B('n=3')+' و '+B('n=4')+' يساوي الفرق بين '+B('n=1')+' و '+B('n=2')+'؟'),
+  p('الفرق بين المدارين الأول والثاني كبير: '+B('16.4')+'.'),
+  p('ثم يصغر: '+B('3.0')+' ثم '+B('1.1')+'.'),
+  key('كلما ابتعدنا عن النواة تقاربت المدارات.')+p('لذلك يحتاج الإلكترون البعيد طاقة قليلة لينتقل.')]}
+],
+4:[
+{h:'من أين تأتي خطوط الطيف؟',go:'أنزله من 3 إلى 2',next2:'أنزله من 4 ثم من 5',
+ draw(s,t){const Y={2:128,3:78,4:48,5:28};let o=levels([[Y[2],'n = 2'],[Y[3],'n = 3'],[Y[4],'n = 4'],[Y[5],'n = 5']]);
+  o+=rect(20,170,320,36,'#101820','rx="6"');const X=l=>20+(l-400)*1.066;
+  const line=(l,c,tx)=>W(`M${X(l)} 172V204`,c,4)+T(X(l),222,tx,'ink',11);
+  let ey=Y[3],got=[];
+  if(s===1){const k=(t-.3)/.8;ey=mix(Y[3],Y[2],k);if(k>=1){o+=photon(mix(205,345,(t-1.1)/1.4),103,'#e53935');got=[655]}}
+  if(s===2){got=[655];const c=t%3.2;if(t<3.2){ey=mix(Y[4],Y[2],(c-.5)/.8);if(c>1.3){o+=photon(mix(205,345,(c-1.3)/1.2),88,'#00bcd4',12);got.push(485)}}
+   else{got.push(485);const u=t-3.2;ey=mix(Y[5],Y[2],(u-.5)/.8);if(u>1.3){o+=photon(mix(205,345,(u-1.3)/1.2),78,'#7e57c2',9);got.push(433)}}}
+  if(s===3){ey=Y[2];got=[655,485,433]}
+  const C={655:'#ff5252',485:'#26c6da',433:'#9575cd'};got.forEach(l=>o+=line(l,C[l],l+' nm'));
+  return o+e(180,ey-9)+T(180,162,'ما تراه على الشاشة','mut',11)},
+ say:[p('الإلكترون في المدار الثالث، والشاشة السوداء فارغة.')+ask('ماذا يظهر عندما ينزل إلى المدار الثاني؟'),
+  p('نزل فأطلق فوتونًا أحمر، فظهر خط واحد عند '+B('655 nm')+'.'),
+  p('النزول من مدار أعلى يعطي طاقة أكبر: خط أزرق مخضر ثم خط بنفسجي.'),
+  key('كل خط لون هو نزول محدد.')+p('لا تظهر بقية الألوان، لأنه لا يوجد فرق طاقة يساويها. لذلك الطيف منفصل.')]},
+{h:'اختبار اللهب',go:'سخّن ملح البوتاسيوم',next2:'سخّن ملح الصوديوم',
+ draw(s,t){const flame=(x,c,o=.9)=>`<path d="M${x} ${40+4*Math.sin(t*9)}C${x+34} 90 ${x+30} 140 ${x} 145C${x-30} 140 ${x-34} 90 ${x} ${40+4*Math.sin(t*9)}Z" fill="${c}" opacity="${o}"/>`;
+  const burner=x=>rect(x-12,145,24,45,'mut')+rect(x-30,190,60,10,'ink','rx="4"');
+  if(s===3)return [[70,'#8e44ad','بوتاسيوم: بنفسجي'],[180,'#f7b500','صوديوم: أصفر'],[290,'#c0163c','ليثيوم: أحمر']].map(([x,c,n])=>flame(x,c)+burner(x)+T(x,220,n,'ink',12)).join('');
+  const in_=s===0?0:clamp(t/1),x=mix(320,196,s===2?1:in_);
+  const c=s===0?'#64b5f6':s===1?(t>1?'#8e44ad':'#64b5f6'):(t>.4?'#f7b500':'#64b5f6');
+  return flame(180,c)+burner(180)+W(`M${x} 112h110`,'ink',2.5)+dot(x,112,'#f5f5f5',7,'stroke="var(--ink)" stroke-width="2"')+T(180,222,s===0?'لهب بنسن، وسلك نكروم عليه ملح':s===1?'ملح البوتاسيوم':'ملح الصوديوم','ink',13)},
+ say:[p('لدينا ملحان أبيضان متشابهان في الشكل.')+ask('كيف نعرف أيهما ملح البوتاسيوم؟'),
+  p('أدخلنا الملح في اللهب، فصار بنفسجيًا: هذا البوتاسيوم.'),
+  p('الملح الثاني يجعل اللهب أصفر: هذا الصوديوم.'),
+  key('لكل عنصر لون لهب خاص.')+p('الحرارة ترفع الإلكترونات، وعند نزولها يخرج ضوء بلون يخص العنصر.')]}
+],
+5:[
+{h:'ماذا يغيّر العدد n؟',go:'اجعل n = 2',next2:'اجعل n = 3',
+ draw(s,t){const R=[30,58,92],nuc=dot(180,112,'n',7),cloud=(r,a)=>dot(180,112,'a',r,`opacity="${a}"`)+`<circle cx="180" cy="112" r="${r}" fill="none" stroke="var(--a)" stroke-width="2"/>`;
+  if(s===3)return R.map((r,i)=>cloud(r,.12)).reverse().join('')+nuc+T(180,90,'1s','ink',13)+T(180,66,'2s','ink',13)+T(180,32,'3s','ink',13);
+  const r=s===0?30:mix(R[s-1],R[s],t/1);return cloud(r,.22)+nuc+T(180,222,`الفلك ${s+1}s`,'ink',16)},
+ say:[p('هذا فلك '+B('1s')+': غيمة كروية حول النواة يُحتمل وجود الإلكترون فيها.')+ask('إذا جعلنا '+B('n = 2')+'، ماذا يتغير؟'),
+  p('الشكل بقي كرة، لكن الحجم كبر.'),
+  p('مع '+B('n = 3')+' كبر أكثر، وصار الإلكترون أبعد عن النواة.'),
+  key('العدد الرئيس n يحدد الحجم والبعد.')+p('وكلما كبر n زادت طاقة الإلكترون.')]},
+{h:'ماذا يغيّر ℓ و mₗ؟',go:'اجعل ℓ = 1',next2:'أرِني الاتجاهات',
+ draw(s,t){const C=[180,112];
+  const lobe=(ang,c,k=1)=>[0,180].map(d=>`<ellipse cx="${C[0]+48*k}" cy="${C[1]}" rx="${48*k}" ry="${22*k}" fill="${c}" opacity=".45" stroke="${c}" stroke-width="2" transform="rotate(${ang+d} ${C[0]} ${C[1]})"/>`).join('');
+  let o=W('M50 112H310','line',1.5)+W('M180 10V214','line',1.5)+W('M105 187L255 37','line',1.5)+T(322,116,'x','mut',13)+T(192,18,'y','mut',13)+T(262,34,'z','mut',13);
+  if(s===0)o+=dot(180,112,'#0b6fa4',46,'opacity=".4"');
+  else{o+=lobe(0,'#0b6fa4',clamp(s===1?t/1:1));if(s>=2)o+=lobe(90,'#b45309',clamp(s===2?t/1:1));if(s>=2)o+=lobe(-45,'#1f7a4d',clamp(s===2?(t-1)/1:1))}
+  o+=dot(180,112,'n',6);
+  return o+T(20,222,s===0?'s':s===1?'px':'px , py , pz','ink',16,'start')},
+ say:[p('الفلك '+B('s')+' (حيث '+B('ℓ = 0')+') كرة.')+ask('إذا جعلنا '+B('ℓ = 1')+'، هل يبقى كرة؟'),
+  p('صار فصّين على شكل '+B('∞')+'. هذا فلك '+B('p')+'.'),
+  p('ويوجد منه ثلاثة في ثلاثة اتجاهات: '+B('x, y, z')+'.'),
+  key('ℓ يحدد الشكل، و mₗ يحدد الاتجاه.')+p('عند '+B('ℓ = 1')+' توجد ثلاث قيم لـ '+B('mₗ')+': '+B('−1, 0, +1')+'.')]}
+],
+6:[
+{h:'املأ المستوى الثالث',go:'أدخل الإلكترونات',next2:'أضف واحدًا آخر',
+ draw(s,t){const n=s===0?0:s===1?Math.min(18,Math.floor(t*5)):18;
+  const fill=i=>(n>i?'↑':'')+(n>i+9?'↓':'');
+  let o='';const put=(x,y,count,first,name)=>{for(let i=0;i<count;i++)o+=box(x+i*36,y,fill(first+i));o+=T(x+count*18,y+52,name,'ink',13)};
+  put(16,60,1,0,'3s');put(68,60,3,1,'3p');put(88,140,5,4,'3d');
+  o+=T(180,30,`عدد الإلكترونات: ${n}`,'a',17);
+  if(s===2){const k=t/.9;o+=e(mix(345,268,k<1?k:2-k),90);if(k>=1)o+=T(300,130,'لا مكان!','n',15)}
+  if(s===3)o+=T(180,222,'9 × 2 = 18','t',17);return o},
+ say:[p('في المستوى الثالث: فلك '+B('3s')+' وثلاثة أفلاك '+B('3p')+' وخمسة '+B('3d')+'.')+ask('كم إلكترونًا يتسع؟'),
+  p('كل فلك أخذ إلكترونين، واحدًا بسهم لأعلى وآخر بسهم لأسفل.'),
+  p('الإلكترون التاسع عشر لا يجد مكانًا، فيذهب إلى المستوى الرابع.'),
+  key('أقصى عدد إلكترونات '+B('2n²')+'.')+eq('2 × 3² = 18')+p('لأن عدد الأفلاك '+B('n²')+'، ولكل فلك إلكترونان.')]}
+],
+7:[
+{h:'ذرة النيتروجين: أين يجلس كل إلكترون؟',go:'املأ 1s و 2s',next2:'أضف 3 إلكترونات',
+ draw(s,t){const n=s===0?0:s===1?Math.min(4,Math.floor(t*2)):s===2?4+Math.min(3,Math.floor(t*1.2)):7;
+  const a=(i,j)=>(n>i?'↑':'')+(n>j?'↓':'');
+  let o=box(45,150,a(0,1))+box(110,100,a(2,3));[0,1,2].forEach(i=>o+=box(180+i*38,60,n>4+i?'↑':''));
+  o+=T(62,202,'1s','ink',14)+T(127,152,'2s','ink',14)+T(235,112,'2p','ink',14)+W('M22 205V35','mut',2)+W('M16 44l6-10 6 10','mut',2)+T(30,26,'الطاقة','mut',12,'start');
+  return o+T(210,215,`وُضع ${n} من 7`,'a',15)},
+ say:[p('النيتروجين فيه '+B('7')+' إلكترونات، وأفلاكه فارغة الآن.')+ask('في '+B('2p')+': هل يتزاوج اثنان، أم يأخذ كلٌّ فلكًا؟'),
+  p('ملأنا الأقل طاقة أولًا: '+B('1s')+' ثم '+B('2s')+'. هذا مبدأ أوفباو.'),
+  p('في '+B('2p')+' أخذ كل إلكترون فلكًا وحده. هذه قاعدة هوند.'),
+  key('أفلاك متساوية: فرادى أولًا.')+eq('1s² 2s² 2p³')+p('الإلكترونات تتنافر، فيكون ابتعادها أكثر استقرارًا.')]},
+{h:'هل يتسع الفلك لثلاثة؟',go:'أضف إلكترونًا ثانيًا',next2:'أضف ثالثًا',
+ draw(s,t){const two=s===1&&t>.9||s>=2;
+  let o=`<rect x="130" y="70" width="100" height="80" rx="12" fill="var(--card)" stroke="var(--ink)" stroke-width="3"/>`+T(160,125,'↑','a',46)+(two?T(200,125,'↓','b',46):'')+T(180,175,'فلك واحد','mut',13);
+  if(s===1&&!two)o+=T(mix(340,200,t/.9),125,'↓','b',46);
+  if(s===2){const k=t/.8,x=mix(345,262,k<1?k:2-k);o+=T(x,125,'↑','a',46);if(k>=1)o+=T(285,60,'مرفوض','n',17)}
+  if(s===3)o+=T(180,40,'غزلان متعاكسان فقط','t',16);return o},
+ say:[p('في الفلك إلكترون واحد، وسهمه يدل على اتجاه غزله.')+ask('هل يدخل إلكترون ثانٍ؟ وثالث؟'),
+  p('دخل الثاني، لكن بغزل معاكس.'),
+  p('الثالث لا يدخل: أي غزل يختاره موجود من قبل.'),
+  key('الفلك لإلكترونين متعاكسي الغزل.')+p('هذا مبدأ باولي: لا يتطابق إلكترونان في أعداد الكم الأربعة.')]},
+{h:'لماذا 4s قبل 3d؟',go:'أضف الإلكترون 19',next2:'أضف 20 ثم 21',
+ draw(s,t){const k=s===0?18:s===1?(t>1?19:18):s===2?(t>2.2?21:t>1?20:19):21;
+  let o=box(40,165,'↑↓')+T(57,215,'3s','ink',13);[0,1,2].forEach(i=>o+=box(85+i*36,130,'↑↓'));o+=T(138,180,'3p','ink',13);
+  o+=box(204,85,(k>=19?'↑':'')+(k>=20?'↓':''),'t')+T(221,135,'4s','t',14);
+  [0,1,2,3,4].forEach(i=>o+=box(160+i*38,25,i===0&&k>=21?'↑':'','b'));o+=T(236,75,'3d','b',14);
+  o+=T(20,25,'الطاقة ↑','mut',12,'start')+T(280,150,({18:'Ar',19:'K',20:'Ca',21:'Sc'})[k]+': '+k,'ink',17);
+  return o},
+ say:[p('الأرغون فيه '+B('18')+' إلكترونًا، وامتلأ '+B('3s')+' و '+B('3p')+'.')+ask('أين يذهب الإلكترون التاسع عشر: '+B('3d')+' أم '+B('4s')+'؟'),
+  p('ذهب إلى '+B('4s')+'، لأن طاقته أقل من '+B('3d')+'. هذا البوتاسيوم.'),
+  p('العشرون يكمل '+B('4s')+'، ثم يبدأ '+B('3d')+' مع السكانديوم.'),
+  key('الملء حسب الطاقة، لا حسب رقم المستوى.')+eq('Sc: [Ar] 4s² 3d¹')]}
+],
+8:[
+{h:'ذرة النيتروجين والمغناطيس',go:'قرّب المغناطيس',next2:'اتركها',
+ draw(s,t){return magnet(s,t,true)},
+ say:[p('ذرة نيتروجين لها ثلاثة إلكترونات منفردة. (رسم توضيحي لذرة واحدة)')+ask('هل تتأثر بالمغناطيس؟'),
+  p('قرّبنا المغناطيس، والذرة في مكانها بعد.'),
+  p('انجذبت الذرة نحو المغناطيس.'),
+  key('الإلكترون المنفرد يجعل الذرة بارامغناطيسية.')+p('كل إلكترون منفرد مغناطيس صغير لا يوجد ما يلغيه.')]},
+{h:'ذرة النيون والمغناطيس',go:'قرّب المغناطيس',next2:'اتركها',
+ draw(s,t){return magnet(s,t,false)},
+ say:[p('ذرة نيون كل إلكتروناتها مزدوجة.')+ask('هل تنجذب مثل النيتروجين؟'),
+  p('قرّبنا المغناطيس.'),
+  p('لم تنجذب الذرة، وبقيت في مكانها.'),
+  key('لا إلكترون منفرد: دايامغناطيسية.')+p('كل سهمين متعاكسين يلغي أحدهما أثر الآخر.')]}
+]};
+
+function magnet(s,t,para){
+ const mx=s===0?296:s===1?mix(296,250,t/1.4):250,ax=para&&s>=2?mix(80,198,s===2?(t-.2)/1.2:1):80;
+ const mg=rect(mx,62,30,30,'n')+rect(mx+30,62,30,30,'n')+rect(mx,132,30,30,'a')+rect(mx+30,132,30,30,'a')+rect(mx+36,62,24,100,'mut','rx="4"')+T(mx+14,83,'N','#ffffff',15)+T(mx+14,153,'S','#ffffff',15);
+ let o=mg+`<circle cx="${ax}" cy="112" r="44" fill="var(--bg)" stroke="var(--ink)" stroke-width="2.4"/>`+dot(ax,112,'n',6);
+ const ar=para?['↑','↑','↑']:['↑↓','↑↓','↑↓'];
+ ar.forEach((v,i)=>o+=box(45+i*36,180,v));o+=T(34,202,'2p','ink',13,'end');
+ return o+T(ax,50,para?'N':'Ne','ink',17)+T(250,205,para?'3 منفردة':'0 منفردة',para?'n':'mut',14);
+}
+
+/* ---------- التشغيل ---------- */
+let lesson=1,i=0,st=0,t0=0,raf=0,visible=true,last=0;
+const NEXT=['','ماذا حدث؟','لماذا؟'];
+const list=()=>LABS[lesson];
+function draw(now){const e=list()[i];$('v').innerHTML=e.draw(st,Math.max(0,(now-t0)/1000))}
+function loopAnim(now){raf=0;if(!visible)return;if(now-last>33){last=now;draw(now)}if(st>0)raf=requestAnimationFrame(loopAnim)}
+function run(){cancelAnimationFrame(raf);raf=0;draw(performance.now());if(st>0)raf=requestAnimationFrame(loopAnim)}
+function show(){
+ const e=list()[i];t0=performance.now();
+ $('h').textContent=`التجربة ${i+1}: ${e.h}`;$('v').setAttribute('aria-label',e.h);
+ $('say').innerHTML=e.say[st];
+ [...$('pick').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===i));
+ [...$('tabs').children].forEach((b,j)=>b.setAttribute('aria-pressed',j===st));
+ const lastOne=i===list().length-1;
+ $('next').textContent=st===0?e.go:st===1?(e.next2||NEXT[1]):st===2?NEXT[2]:lastOne?'أعد من البداية':'التجربة التالية';
+ $('prev').disabled=i===0&&st===0;
+ run();
+}
+function start(){
+ lesson=Number(location.hash.slice(1))||1;if(!LABS[lesson])lesson=1;i=0;st=0;
+ $('pick').innerHTML=list().map((e,j)=>`<button type="button">تجربة ${j+1}</button>`).join('');
+ [...$('pick').children].forEach((b,j)=>b.onclick=()=>{i=j;st=0;show()});
+ show();
+}
+[...$('tabs').children].forEach(b=>b.onclick=()=>{st=Number(b.dataset.s);show()});
+$('next').onclick=()=>{if(st<3)st++;else{i=(i+1)%list().length;st=0}show()};
+$('prev').onclick=()=>{if(st>0)st--;else if(i>0){i--;st=3}show()};
+addEventListener('hashchange',start);
+if('IntersectionObserver'in window)new IntersectionObserver(es=>{visible=es[es.length-1].isIntersecting;if(visible)run()}).observe($('v'));
+start();
+})();
+if(window.parent!==window){
+ document.body.style.padding='2px';document.body.style.background='transparent';
+ const box=document.querySelector('main'),send=()=>parent.postMessage({samedLab:true,height:Math.ceil(box.getBoundingClientRect().height)+8},'*');
+ new ResizeObserver(send).observe(box);addEventListener('load',send);
+}
+</script>
+</body>
+</html>

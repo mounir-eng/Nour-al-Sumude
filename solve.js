@@ -6,7 +6,7 @@ if(!D||!app){if(app)app.textContent='تعذر تحميل التمارين.';retu
 const KEY='samed-solve-'+D.id,PKEY='samed-offline-progress-v1';
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))||d}catch(_){return d}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(_){}};
-const Qs=D.questions;
+const Qs=D.questions,HUB=D.hub||'physics-hub.html';
 let S=read(KEY,null);
 if(!S){
  S={q:0,done:{}};
@@ -23,9 +23,9 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const subs=s=>s.replace(/_\{([^{}]+)\}/g,'<sub>$1</sub>').replace(/_([A-Za-z0-9])/g,'<sub>$1</sub>');
 const arabic=s=>/[\u0600-\u06FF]/.test(s);
 /* نص عربي: نعزل المقاطع اللاتينية والأرقام حتى لا ينقلب ترتيبها */
-const prose=v=>subs(esc(String(v??'').replace(/(\d) (?=(?:m\/s|kg|km|N|J|s\b|m\b))/g,'$1\u00a0')).replace(/(?:[−+\-|(√½¾⅔]\s?)*[A-Za-z0-9Δ-ωΣ½¾⅔](?:(?:[^\u0600-\u06FF.]|\.(?=\d))*[A-Za-z0-9Δ-ωΣ²³¹⁰⁴-⁹½¾⅔₁₂)|%}])?/g,m=>/^(amp|lt|gt|quot|#39)$/.test(m)?m:'<bdi dir="ltr">'+m+'</bdi>'));
+const prose=v=>subs(esc(String(v??'').replace(/(\d) (?=(?:m\/s|kg|km|N|J|s\b|m\b))/g,'$1\u00a0')).replace(/(?:[−+\-|(√½¾⅔∞]\s?)*[A-Za-z0-9Δ-ωΣℓ½¾⅔](?:(?:[^\u0600-\u06FF.]|\.(?=\d))*[A-Za-z0-9Δ-ωΣℓ²³¹⁰⁴-⁹½¾⅔₀-ₜ∞)|%}])?/g,m=>/^(amp|lt|gt|quot|#39)$/.test(m)?m:'<bdi dir="ltr">'+m+'</bdi>'));
 /* معادلة: تُعرض من اليسار إلى اليمين */
-const math=v=>{const s=String(v??'');return arabic(s.replace(/_\{[^{}]*\}/g,''))?prose(s):'<bdi dir="ltr" class="eq">'+subs(esc(s))+'</bdi>'};
+const math=v=>{const s=String(v??'');if(s[0]==='§')return '<bdi dir="rtl" class="eqr">'+subs(esc(s.slice(1)))+'</bdi>';return arabic(s.replace(/_\{[^{}]*\}/g,''))?prose(s):'<bdi dir="ltr" class="eq">'+subs(esc(s))+'</bdi>'};
 
 function parse(text){
  let t=String(text||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[−–—]/g,'-').replace(/[٫،,]/g,'.').replace(/\s+/g,'').replace(/[×xX*]10\^?(-?\d+)/,'e$1');
@@ -33,6 +33,13 @@ function parse(text){
  if(!m)return null;
  const n=Number(m[1])/(m[2]?Number(m[2]):1);
  return Number.isFinite(n)?n:null;
+}
+// الوحدة مثل «×10⁻¹⁹ J»: نقبل العدد وحده، ونقبل كتابته كاملًا مع قوة العشرة
+function mantissa(v,s){
+ const m=/^×10(⁻?[⁰¹²³⁴-⁹]+)/.exec(s.u||'');
+ if(!m||!v||!s.a)return v;
+ const k=Number([...m[1]].map(c=>c==='⁻'?'-':'⁰¹²³⁴⁵⁶⁷⁸⁹'.indexOf(c)).join(''));
+ return Math.abs(Math.log10(Math.abs(v))-Math.log10(Math.abs(s.a))-k)<0.5?v/10**k:v;
 }
 const tolerance=s=>s.tol??Math.max(Math.abs(s.a)*0.01,0.001);
 
@@ -64,8 +71,8 @@ function render(scroll){
  const figure=q.figure?`<figure><img src="${esc(q.figure)}" alt="${esc(q.cap||'رسم التمرين')}">${q.cap?`<figcaption>${prose(q.cap)}</figcaption>`:''}</figure>`:'';
  const ask=q.ask.length?`<div class="ask"><b>المطلوب</b><ul>${q.ask.map(a=>`<li>${prose(a)}</li>`).join('')}</ul></div>`:'';
  const steps=q.steps.slice(0,n).map(solved).join('')+(finished?'':current(q.steps[n],n));
- const end=finished?`<section class="card end"><h3>الخلاصة</h3><p>${prose(q.end)}</p><div class="end-actions">${S.q<Qs.length-1?`<button type="button" class="primary" id="nextQ">التالي ←</button>`:`<a class="primary" href="physics-hub.html">العودة إلى الوحدة</a>`}<button type="button" id="again">أعد الحل</button></div></section>`:left>0?`<p class="left">بعد هذه الخطوة: ${left===1?'خطوة واحدة':left===2?'خطوتان':left+' خطوات'}</p>`:'';
- app.innerHTML=`<header class="bar"><a href="physics-hub.html">→ الوحدة</a><h1>${esc(D.title)}</h1><b dir="ltr">${pct}%</b></header><div class="track"><i style="width:${pct}%"></i></div>
+ const end=finished?`<section class="card end"><h3>الخلاصة</h3><p>${prose(q.end)}</p><div class="end-actions">${S.q<Qs.length-1?`<button type="button" class="primary" id="nextQ">التالي ←</button>`:`<a class="primary" href="${HUB}">العودة إلى الوحدة</a>`}<button type="button" id="again">أعد الحل</button></div></section>`:left>0?`<p class="left">بعد هذه الخطوة: ${left===1?'خطوة واحدة':left===2?'خطوتان':left+' خطوات'}</p>`:'';
+ app.innerHTML=`<header class="bar"><a href="${HUB}">→ الوحدة</a><h1>${esc(D.title)}</h1><b dir="ltr">${pct}%</b></header><div class="track"><i style="width:${pct}%"></i></div>
  ${D.note?`<p class="src">${prose(D.note)}</p>`:''}
  <nav class="chips" aria-label="اختر التمرين">${chips}</nav>
  <section class="card problem"><h2>${prose(q.title)}</h2><p>${prose(q.text)}</p>${figure}${ask}</section>
@@ -82,7 +89,7 @@ function render(scroll){
   on('reveal',advance);
   on('sign',()=>{input.value=/^\s*[-−]/.test(input.value)?input.value.replace(/^\s*[-−]/,''):'-'+input.value;input.focus()});
   const form=document.getElementById('answer');
-  if(form)form.onsubmit=e=>{e.preventDefault();ui.value=input.value;const v=parse(input.value);
+  if(form)form.onsubmit=e=>{e.preventDefault();ui.value=input.value;const v=mantissa(parse(input.value),s);
    if(v===null)ui.msg='اكتب رقمًا.';
    else if(Math.abs(v-s.a)<=tolerance(s))return advance();
    else if(s.a&&Math.abs(v+s.a)<=tolerance(s))ui.msg='العدد صحيح، لكن راجع الإشارة.';
