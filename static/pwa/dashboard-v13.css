@@ -1,3 +1,4 @@
+@import url('fonts.css');
 /* FINAL_UI_V13 — local compiled Tailwind-style design system; no CDN required */
 :root{
   --ui-bg:#f8fafc;--ui-surface:#fff;--ui-ink:#173b3d;--ui-muted:#71847f;--ui-line:#dfe7e5;
